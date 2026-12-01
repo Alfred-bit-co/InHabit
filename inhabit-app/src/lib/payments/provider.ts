@@ -33,16 +33,30 @@ export type SessionSummary = {
   sessionId: string
   orderId: string | null
   paid: boolean
+  /** Montant et devise de la session, recomparés à la commande (montant en plus petite unité : centimes, yens…). */
+  amountMinor: number | null
+  currency: string | null
   paymentId?: string | null
   email?: string | null
   customerName?: string | null
   shipping?: string | null
 }
 
+/** Remboursement d'un paiement (total remboursé jusqu'ici, en plus petite unité). */
+export type RefundSummary = {
+  paymentId: string | null
+  orderId: string | null
+  reference: string | null
+  refundedMinor: number
+  currency: string
+  full: boolean
+}
+
 export type WebhookResult =
   | { type: 'paid'; session: SessionSummary }
   | { type: 'expired'; session: SessionSummary }
   | { type: 'failed'; session: SessionSummary }
+  | { type: 'refunded'; refund: RefundSummary }
   | { type: 'ignored' }
 
 export interface PaymentProvider {

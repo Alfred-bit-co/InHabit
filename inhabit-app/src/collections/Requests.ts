@@ -6,7 +6,7 @@ import { formatDateFr, formatMonthFr } from '../lib/dates'
 import { CONTACT_REASONS } from '../lib/constants'
 import { formatMoney } from '../lib/payments/money'
 import { paymentsEnabled } from '../lib/payments/provider'
-import { coachingPayUrl } from '../lib/payments/tokens'
+import { COACHING_LINK_DAYS, coachingPayUrl } from '../lib/payments/tokens'
 
 const GROUP = 'Demandes'
 
@@ -31,17 +31,17 @@ const signature = '<p style="font-family:Arial,sans-serif;color:#888">— InHabi
 
 /* ───────────── Accompagnement CONCEPT ───────────── */
 
-const coachingStatusMail: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req }) => {
-  if (operation !== 'update' || doc.status === previousDoc?.status) return doc
+const coachingStatusMail: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req, context }) => {
+  if (operation !== 'update' || doc.status === previousDoc?.status || context.skipStatusMail) return doc
   const month = formatMonthFr(doc.month)
   if (doc.status === 'confirmee') {
     // Lien de paiement par carte si activé dans « Accompagnement CONCEPT » et pas encore réglé
     let payLine = ''
-    if (paymentsEnabled() && doc.paymentStatus !== 'payee') {
+    if (paymentsEnabled() && doc.paymentStatus !== 'payee' && doc.paymentStatus !== 'autre') {
       const coaching = await req.payload.findGlobal({ slug: 'coaching', depth: 0, req })
       if (coaching.payByCard && coaching.priceAmount) {
         const url = coachingPayUrl(doc.id)
-        payLine = `<p style="font-family:Arial,sans-serif">Pour réserver définitivement votre place, vous pouvez régler <strong>${escapeHtml(formatMoney(coaching.priceAmount, coaching.currency))}</strong> par carte bancaire, en toute sécurité : <a href="${url}">payer en ligne</a>.</p>`
+        payLine = `<p style="font-family:Arial,sans-serif">Pour réserver définitivement votre place, vous pouvez régler <strong>${escapeHtml(formatMoney(coaching.priceAmount, coaching.currency))}</strong> par carte bancaire, en toute sécurité : <a href="${url}">payer en ligne</a> (lien valable ${COACHING_LINK_DAYS} jours).</p>`
       }
     }
     await safeSend(req, {
@@ -116,6 +116,7 @@ export const CoachingBookings: CollectionConfig = {
         { label: 'Non réglé', value: 'non-paye' },
         { label: 'Réglé par carte', value: 'payee' },
         { label: 'Réglé autrement (virement, espèces…)', value: 'autre' },
+        { label: 'Remboursé', value: 'remboursee' },
       ],
       admin: { position: 'sidebar' },
     },

@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 import { toMinorUnits } from './money'
-import type { PaymentProvider, SessionSummary } from './provider'
+import type { PaymentProvider, RefundSummary, SessionSummary } from './provider'
 
 /** Pays où un livre papier peut être livré (adresse demandée sur la page de paiement). */
 const SHIPPING_COUNTRIES = [
@@ -28,11 +28,23 @@ const formatShipping = (s: Stripe.Checkout.Session): string | null => {
 const summarize = (s: Stripe.Checkout.Session): SessionSummary => ({
   sessionId: s.id,
   orderId: s.client_reference_id || s.metadata?.orderId || null,
-  paid: s.payment_status === 'paid' || s.payment_status === 'no_payment_required',
+  // Aucun produit n'est gratuit : « no_payment_required » n'est jamais un paiement valable
+  paid: s.payment_status === 'paid',
+  amountMinor: s.amount_total,
+  currency: s.currency,
   paymentId: typeof s.payment_intent === 'string' ? s.payment_intent : (s.payment_intent?.id ?? null),
   email: s.customer_details?.email ?? s.customer_email ?? null,
   customerName: s.customer_details?.name ?? null,
   shipping: formatShipping(s),
+})
+
+const summarizeRefund = (c: Stripe.Charge): RefundSummary => ({
+  paymentId: typeof c.payment_intent === 'string' ? c.payment_intent : (c.payment_intent?.id ?? null),
+  orderId: c.metadata?.orderId || null,
+  reference: c.metadata?.reference || null,
+  refundedMinor: c.amount_refunded,
+  currency: c.currency,
+  full: c.refunded,
 })
 
 export function createStripeProvider(secretKey: string): PaymentProvider {
@@ -49,6 +61,9 @@ export function createStripeProvider(secretKey: string): PaymentProvider {
           // Pas de liste de moyens de paiement imposée : la carte bancaire est toujours proposée,
           // les autres (Apple Pay, Google Pay…) s'activent depuis le tableau de bord Stripe.
           locale: 'fr',
+          // Le client paie exactement le prix affiché, dans la devise de la commande :
+          // sans conversion automatique, le montant encaissé peut être recontrôlé au centime près.
+          adaptive_pricing: { enabled: false },
           client_reference_id: req.orderId,
           customer_email: req.email || undefined,
           metadata: { orderId: req.orderId, reference: req.reference },
@@ -77,7 +92,8 @@ export function createStripeProvider(secretKey: string): PaymentProvider {
           cancel_url: req.cancelUrl,
         },
         // Un double clic ne crée pas deux sessions pour la même commande
-        { idempotencyKey: `checkout-${req.orderId}` },
+        // (référence plutôt que numéro : les numéros se répètent entre la base de test et la vraie)
+        { idempotencyKey: `checkout-${req.reference}` },
       )
       if (!session.url) throw new Error('Stripe n’a pas renvoyé d’adresse de paiement.')
       return { sessionId: session.id, url: session.url }
@@ -104,6 +120,8 @@ export function createStripeProvider(secretKey: string): PaymentProvider {
           return { type: 'failed', session: summarize(event.data.object) }
         case 'checkout.session.expired':
           return { type: 'expired', session: summarize(event.data.object) }
+        case 'charge.refunded':
+          return { type: 'refunded', refund: summarizeRefund(event.data.object) }
         default:
           return { type: 'ignored' }
       }

@@ -66,7 +66,7 @@ export const Orders: CollectionConfig = {
       Description: {
         path: '/components/admin/Description#Description',
         clientProps: {
-          text: 'Les paiements par carte faits sur le site. Le statut « Payée » est posé automatiquement par le prestataire de paiement : inutile de le modifier à la main.',
+          text: 'Les paiements par carte faits sur le site. Le statut « Payée » est posé automatiquement par le prestataire de paiement : inutile de le modifier à la main. Pour rembourser un client, faites-le dans Stripe : un remboursement total passe la commande en « Remboursée » et retire l’accès qu’elle avait ouvert ; un remboursement partiel ajoute seulement une note.',
         },
       },
     },
@@ -147,6 +147,20 @@ export const Orders: CollectionConfig = {
         { name: 'providerSessionId', type: 'text', label: 'Session de paiement', index: true, admin: { readOnly: true } },
         { name: 'providerPaymentId', type: 'text', label: 'Identifiant du paiement', admin: { readOnly: true } },
         { name: 'paidAt', type: 'date', label: 'Payée le', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+        { name: 'refundedAmount', type: 'number', label: 'Montant remboursé', admin: { readOnly: true } },
+        {
+          name: 'refundedAt',
+          type: 'date',
+          label: 'Remboursée en totalité le',
+          admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } },
+        },
+        {
+          // « aucun », « vie » ou date de fin : sert à retirer seulement l'accès de cette commande si elle est remboursée
+          name: 'accessBefore',
+          type: 'text',
+          label: 'Accès du membre avant cet achat',
+          admin: { readOnly: true },
+        },
       ],
     },
     {

@@ -34,7 +34,7 @@ export default async function PayCoachingPage({ searchParams }: { searchParams: 
       <div className="container" style={{ maxWidth: 760 }}>
         <div className="panel pay-result">
           <span className="eyebrow">Accompagnement CONCEPT</span>
-          {!booking ? (
+          {!booking || (!settled && booking.status !== 'confirmee') ? (
             <>
               <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)' }}>Lien de paiement invalide.</h1>
               <p className="lead">Ce lien est incomplet ou a expiré. Écrivez-nous et nous vous en enverrons un nouveau.</p>

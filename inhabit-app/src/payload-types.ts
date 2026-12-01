@@ -575,7 +575,7 @@ export interface CoachingBooking {
   country?: string | null;
   profile?: ('etudiant' | 'jeune-diplome' | 'professionnel' | 'autre') | null;
   motivation?: string | null;
-  paymentStatus?: ('non-paye' | 'payee' | 'autre') | null;
+  paymentStatus?: ('non-paye' | 'payee' | 'autre' | 'remboursee') | null;
   status: 'nouvelle' | 'confirmee' | 'annulee';
   note?: string | null;
   updatedAt: string;
@@ -659,6 +659,9 @@ export interface Order {
   providerSessionId?: string | null;
   providerPaymentId?: string | null;
   paidAt?: string | null;
+  refundedAmount?: number | null;
+  refundedAt?: string | null;
+  accessBefore?: string | null;
   note?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -1173,6 +1176,9 @@ export interface OrdersSelect<T extends boolean = true> {
   providerSessionId?: T;
   providerPaymentId?: T;
   paidAt?: T;
+  refundedAmount?: T;
+  refundedAt?: T;
+  accessBefore?: T;
   note?: T;
   updatedAt?: T;
   createdAt?: T;

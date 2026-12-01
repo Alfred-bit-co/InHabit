@@ -1,8 +1,10 @@
 import { randomBytes } from 'crypto'
 import type { Payload } from 'payload'
 import type { Order } from '@/payload-types'
-import { extendAccess } from '../bookAccess'
-import type { SessionSummary } from './provider'
+import { accessAfterRefund, accessFields, addPurchase, readAccess } from './access'
+import { type Tx, withPaymentLock } from './lock'
+import { formatMoney, fromMinorUnits, toMinorUnits } from './money'
+import type { RefundSummary, SessionSummary } from './provider'
 
 /** Référence lisible : INH-20261123-7F3K2Q */
 export function newOrderReference() {
@@ -12,80 +14,255 @@ export function newOrderReference() {
   return `INH-${date}-${rand}`
 }
 
-async function findOrder(payload: Payload, s: SessionSummary): Promise<Order | null> {
-  if (s.orderId) {
-    const byId = await payload.findByID({ collection: 'orders', id: s.orderId, depth: 0, disableErrors: true })
-    if (byId) return byId
-  }
-  const bySession = await payload.find({
+const relId = (rel: number | { id: number } | null | undefined) => (typeof rel === 'object' ? rel?.id : rel)
+
+/** Ajoute une ligne datée à la note interne, sans répéter une ligne déjà présente. */
+function addNote(order: Pick<Order, 'note'>, text: string) {
+  if (order.note?.includes(text)) return order.note
+  const day = new Date().toISOString().slice(0, 10)
+  return [order.note, `[${day}] ${text}`].filter(Boolean).join('\n')
+}
+
+/** La commande liée à une session : uniquement si c'est bien la session créée pour elle. */
+async function findOrder(payload: Payload, s: SessionSummary, tx: Tx): Promise<Order | null> {
+  const { docs } = await payload.find({
     collection: 'orders',
     where: { providerSessionId: { equals: s.sessionId } },
     limit: 1,
     depth: 0,
+    req: tx(),
   })
-  return bySession.docs[0] ?? null
+  const order = docs[0]
+  if (!order) return null
+  if (s.orderId && String(order.id) !== s.orderId) {
+    console.error('[paiement] session et commande ne correspondent pas', s.sessionId)
+    return null
+  }
+  return order
 }
 
 /**
  * Valide une commande payée. Peut être appelée plusieurs fois sans effet de bord
- * (webhook + page de retour) : une commande déjà « payée » n'est pas retraitée.
+ * (webhook + page de retour) : une commande déjà traitée, ou remboursée, n'est pas retraitée.
+ * Attention : chez Stripe, une session remboursée reste « payée ».
  */
-export async function fulfillPaidSession(payload: Payload, s: SessionSummary): Promise<Order | null> {
-  const order = await findOrder(payload, s)
-  if (!order || !s.paid) return order
-  if (order.status === 'payee') return order
+export function fulfillPaidSession(payload: Payload, s: SessionSummary): Promise<Order | null> {
+  return withPaymentLock(payload, async (tx) => {
+    const order = await findOrder(payload, s, tx)
+    if (!order || !s.paid) return order
+    if (order.paidAt || order.refundedAt || order.status === 'remboursee') return order
 
-  // 1. Compte membre : uniquement celui qui a passé la commande connecté.
-  //    (Jamais « par email » : les emails des membres ne sont pas vérifiés.)
-  const memberId = typeof order.member === 'object' ? order.member?.id : order.member
-  const email = (order.email || s.email || '').toLowerCase() || null
-
-  // 2. Marquer la commande payée (déclenche le reçu par email)
-  const updated = await payload.update({
-    collection: 'orders',
-    id: order.id,
-    depth: 0,
-    data: {
-      status: 'payee',
-      paidAt: new Date().toISOString(),
-      providerSessionId: s.sessionId,
-      providerPaymentId: s.paymentId ?? undefined,
-      email: email ?? undefined,
-      customerName: order.customerName || s.customerName || undefined,
-      shippingAddress: s.shipping || order.shippingAddress || undefined,
-      member: memberId ?? undefined,
-    },
-  })
-
-  // 3. Ouvrir la lecture en ligne (à vie, ou prolonger l'abonnement)
-  if (updated.grantsBookAccess && memberId) {
-    const member = await payload.findByID({ collection: 'members', id: memberId, depth: 0, disableErrors: true })
-    if (member) {
-      const lifetime = !updated.accessDays || (member.bookAccess && !member.bookAccessUntil)
-      await payload.update({
-        collection: 'members',
-        id: memberId,
+    // 1. Le montant et la devise encaissés doivent être ceux de la commande
+    const expected = toMinorUnits(order.amount, order.currency)
+    if (s.amountMinor !== expected || s.currency?.toLowerCase() !== order.currency.toLowerCase()) {
+      console.error('[paiement] montant ou devise inattendus', order.reference)
+      return payload.update({
+        collection: 'orders',
+        id: order.id,
         depth: 0,
+        req: tx(),
         data: {
-          bookAccess: true,
-          bookAccessUntil: lifetime ? null : extendAccess(member.bookAccessUntil, updated.accessDays as number),
+          note: addNote(
+            order,
+            `À VÉRIFIER : montant ou devise différents de la commande (reçu : ${s.amountMinor ?? '?'} ${s.currency ?? '?'}, attendu : ${expected} ${order.currency}, en plus petite unité). Commande non validée.`,
+          ),
         },
       })
     }
-  }
 
-  // 4. Accompagnement : réservation réglée
-  const bookingId = typeof updated.coachingBooking === 'object' ? updated.coachingBooking?.id : updated.coachingBooking
-  if (bookingId) {
-    await payload.update({ collection: 'coaching-bookings', id: bookingId, data: { paymentStatus: 'payee' }, depth: 0 })
-  }
+    const now = new Date()
+    let note = order.note
+    let accessBefore: string | undefined
 
-  return updated
+    // 2. Ouvrir la lecture en ligne (à vie, ou prolonger l'abonnement), uniquement pour le
+    //    compte connecté lors de la commande (jamais « par email » : ils ne sont pas vérifiés).
+    const memberId = relId(order.member)
+    if (order.grantsBookAccess && memberId) {
+      const member = await payload.findByID({ collection: 'members', id: memberId, depth: 0, disableErrors: true, req: tx() })
+      if (member) {
+        accessBefore = readAccess(member)
+        await payload.update({
+          collection: 'members',
+          id: memberId,
+          depth: 0,
+          req: tx(),
+          data: accessFields(addPurchase(accessBefore, order.accessDays, now)),
+        })
+      }
+    }
+
+    // 3. Accompagnement : réservation réglée
+    const bookingId = relId(order.coachingBooking)
+    if (bookingId) {
+      const booking = await payload.findByID({
+        collection: 'coaching-bookings',
+        id: bookingId,
+        depth: 0,
+        disableErrors: true,
+        req: tx(),
+      })
+      if (booking) {
+        if (booking.paymentStatus === 'payee' || booking.paymentStatus === 'autre' || booking.status !== 'confirmee') {
+          note = addNote({ note }, 'À VÉRIFIER : réservation déjà réglée ou non confirmée au moment du paiement (remboursement à prévoir ?).')
+        }
+        await payload.update({
+          collection: 'coaching-bookings',
+          id: bookingId,
+          data: { paymentStatus: 'payee' },
+          depth: 0,
+          req: tx(),
+        })
+      }
+    }
+
+    // 4. En dernier, marquer la commande payée (déclenche le reçu par email)
+    const email = (order.email || s.email || '').toLowerCase() || null
+    return payload.update({
+      collection: 'orders',
+      id: order.id,
+      depth: 0,
+      req: tx(),
+      data: {
+        status: 'payee',
+        paidAt: now.toISOString(),
+        providerPaymentId: s.paymentId ?? undefined,
+        email: email ?? undefined,
+        customerName: order.customerName || s.customerName || undefined,
+        shippingAddress: s.shipping || order.shippingAddress || undefined,
+        accessBefore,
+        note,
+      },
+    })
+  })
 }
 
 /** Paiement abandonné ou refusé : on garde une trace sans toucher aux commandes déjà payées. */
-export async function markSessionClosed(payload: Payload, s: SessionSummary, status: 'expiree' | 'echouee') {
-  const order = await findOrder(payload, s)
-  if (!order || order.status !== 'en-attente') return
-  await payload.update({ collection: 'orders', id: order.id, data: { status }, depth: 0 })
+export function markSessionClosed(payload: Payload, s: SessionSummary, status: 'expiree' | 'echouee') {
+  return withPaymentLock(payload, async (tx) => {
+    const order = await findOrder(payload, s, tx)
+    if (!order || order.status !== 'en-attente') return
+    await payload.update({ collection: 'orders', id: order.id, data: { status }, depth: 0, req: tx() })
+  })
+}
+
+/**
+ * La commande d'un remboursement : par l'identifiant du paiement, sinon (remboursement reçu
+ * avant la confirmation du paiement) par les informations que le site a jointes au paiement.
+ */
+async function findRefundedOrder(payload: Payload, r: RefundSummary, tx: Tx): Promise<Order | null> {
+  if (!r.paymentId) return null
+  const { docs } = await payload.find({
+    collection: 'orders',
+    where: { providerPaymentId: { equals: r.paymentId } },
+    limit: 1,
+    depth: 0,
+    req: tx(),
+  })
+  if (docs[0]) return docs[0]
+  if (!r.orderId || !r.reference || !/^\d+$/.test(r.orderId)) return null
+  const order = await payload.findByID({ collection: 'orders', id: r.orderId, depth: 0, disableErrors: true, req: tx() })
+  return order && !order.providerPaymentId && order.reference === r.reference ? order : null
+}
+
+/**
+ * Remboursement fait dans Stripe. Sans effet si le même événement revient.
+ * - Partiel : une note sur la commande, l'administrateur décide.
+ * - Total : commande « remboursée », accès ouvert par CETTE commande retiré,
+ *   réservation d'accompagnement annulée.
+ */
+export function refundOrder(payload: Payload, r: RefundSummary): Promise<Order | null> {
+  return withPaymentLock(payload, async (tx) => {
+    const order = await findRefundedOrder(payload, r, tx)
+    if (!order || order.refundedAt) return order
+
+    const amount = fromMinorUnits(r.refundedMinor, r.currency)
+    if (!r.full) {
+      // `refundedMinor` est le total remboursé jusqu'ici : un événement ancien ou répété n'ajoute rien
+      if (amount <= (order.refundedAmount ?? 0)) return order
+      return payload.update({
+        collection: 'orders',
+        id: order.id,
+        depth: 0,
+        req: tx(),
+        data: {
+          refundedAmount: amount,
+          note: addNote(
+            order,
+            `Remboursement partiel dans Stripe : ${formatMoney(amount, r.currency)} remboursés au total sur ${formatMoney(order.amount, order.currency)}. Accès et réservation inchangés : à vous de décider.`,
+          ),
+        },
+      })
+    }
+
+    let note = order.note
+
+    // 1. Accès au livre : on retire seulement ce que cette commande avait ouvert
+    const memberId = relId(order.member)
+    if (order.grantsBookAccess && order.paidAt && memberId) {
+      const member = await payload.findByID({ collection: 'members', id: memberId, depth: 0, disableErrors: true, req: tx() })
+      if (member) {
+        const { docs } = await payload.find({
+          collection: 'orders',
+          where: {
+            and: [{ member: { equals: memberId } }, { grantsBookAccess: { equals: true } }, { paidAt: { exists: true } }],
+          },
+          pagination: false,
+          depth: 0,
+          req: tx(),
+        })
+        const current = readAccess(member)
+        const next = accessAfterRefund(current, docs, order.id)
+        if (next === null) {
+          note = addNote(
+            { note },
+            'À VÉRIFIER : l’accès au livre de ce membre a été modifié à la main, il n’a donc pas été retiré automatiquement. Vérifiez sa fiche.',
+          )
+        } else if (next !== current) {
+          await payload.update({ collection: 'members', id: memberId, data: accessFields(next), depth: 0, req: tx() })
+        }
+      }
+    }
+
+    // 2. Accompagnement : réservation annulée, sauf si elle est réglée autrement
+    const bookingId = relId(order.coachingBooking)
+    if (bookingId) {
+      const [booking, others] = [
+        await payload.findByID({ collection: 'coaching-bookings', id: bookingId, depth: 0, disableErrors: true, req: tx() }),
+        await payload.count({
+          collection: 'orders',
+          where: {
+            and: [{ coachingBooking: { equals: bookingId } }, { status: { equals: 'payee' } }, { id: { not_equals: order.id } }],
+          },
+          req: tx(),
+        }),
+      ]
+      if (others.totalDocs || booking?.paymentStatus === 'autre') {
+        note = addNote({ note }, 'Réservation conservée : elle est réglée par un autre paiement.')
+      } else if (booking) {
+        await payload.update({
+          collection: 'coaching-bookings',
+          id: bookingId,
+          data: { paymentStatus: 'remboursee', status: 'annulee' },
+          depth: 0,
+          req: tx(),
+          // Pas d'email « votre demande n'a pas pu être retenue » : c'est un remboursement
+          context: { skipStatusMail: true },
+        })
+      }
+    }
+
+    return payload.update({
+      collection: 'orders',
+      id: order.id,
+      depth: 0,
+      req: tx(),
+      data: {
+        status: 'remboursee',
+        refundedAt: new Date().toISOString(),
+        refundedAmount: amount,
+        providerPaymentId: order.providerPaymentId || r.paymentId || undefined,
+        note: addNote({ note }, `Remboursement total dans Stripe : ${formatMoney(amount, r.currency)}.`),
+      },
+    })
+  })
 }
