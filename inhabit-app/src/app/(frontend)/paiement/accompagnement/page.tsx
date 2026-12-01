@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PayButton } from '@/components/payments/PayButton'
 import { PayNotice } from '@/components/payments/PayNotice'
+import { SaleTermsLink } from '@/components/payments/SaleTermsLink'
 import { formatMonthFr } from '@/lib/dates'
 import { getMember } from '@/lib/member'
 import { getPayloadClient } from '@/lib/payload'
@@ -33,7 +34,7 @@ export default async function PayCoachingPage({ searchParams }: { searchParams: 
       <div className="container" style={{ maxWidth: 760 }}>
         <div className="panel pay-result">
           <span className="eyebrow">Accompagnement CONCEPT</span>
-          {!booking ? (
+          {!booking || (!settled && booking.status !== 'confirmee') ? (
             <>
               <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)' }}>Lien de paiement invalide.</h1>
               <p className="lead">Ce lien est incomplet ou a expiré. Écrivez-nous et nous vous en enverrons un nouveau.</p>
@@ -66,6 +67,7 @@ export default async function PayCoachingPage({ searchParams }: { searchParams: 
                   >
                     Me connecter pour payer <span className="arrow">→</span>
                   </Link>
+                  <SaleTermsLink />
                 </div>
               ) : canPay ? (
                 <form action={payCoaching} className="pay-box">
@@ -82,6 +84,7 @@ export default async function PayCoachingPage({ searchParams }: { searchParams: 
                     <LockIcon /> Paiement sécurisé. Vos données bancaires sont saisies chez notre prestataire de paiement,
                     jamais sur ce site.
                   </p>
+                  <SaleTermsLink />
                 </form>
               ) : (
                 <p className="muted">

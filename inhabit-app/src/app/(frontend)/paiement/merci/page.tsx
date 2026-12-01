@@ -13,19 +13,21 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
   const { session_id: sessionId } = await searchParams
   const provider = getPaymentProvider()
   let order: Order | null = null
-  let paid = false
 
   if (provider && sessionId) {
     try {
       const payload = await getPayloadClient()
       const session = await provider.getSession(sessionId)
-      paid = session.paid
       // Valide aussi la commande ici, au cas où la confirmation serveur (webhook) arrive en retard
       order = await fulfillPaidSession(payload, session)
     } catch (err) {
       console.error('[paiement] retour', err)
     }
   }
+
+  // Seul l'état enregistré compte : chez Stripe, une session remboursée reste « payée »
+  const paid = order?.status === 'payee' && Boolean(order.paidAt)
+  const refunded = order?.status === 'remboursee'
 
   const member = await getMember()
   const opensReading = Boolean(order?.grantsBookAccess)
@@ -61,6 +63,16 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
                     Retour à l’accueil <span className="arrow">→</span>
                   </Link>
                 )}
+              </div>
+            </>
+          ) : refunded ? (
+            <>
+              <span className="eyebrow">Paiement</span>
+              <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)' }}>Cette commande a été remboursée.</h1>
+              <div className="pay-result-actions">
+                <Link href="/produits" className="btn btn-dark">
+                  Retour aux produits <span className="arrow">→</span>
+                </Link>
               </div>
             </>
           ) : (

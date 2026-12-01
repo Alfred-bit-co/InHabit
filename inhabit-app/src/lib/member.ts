@@ -46,11 +46,16 @@ export async function getSubscriber(): Promise<Member | null> {
 
 /**
  * N'accepte qu'un chemin interne pour la redirection après connexion.
- * Refuse « //site » et « /\site » (lus comme une autre adresse par les navigateurs) et les caractères de contrôle.
+ * Refuse « //site » et « /\site » (lus comme une autre adresse par les navigateurs) et les caractères de contrôle,
+ * y compris après simplification du chemin (« /..//site » devient « //site »).
  */
 export const safeNext = (value: unknown, fallback = '/espace-membre') => {
   const v = String(value ?? '')
-  return v.startsWith('/') && !v.startsWith('//') && !/[\\\u0000-\u001f]/.test(v) ? v : fallback
+  if (!v.startsWith('/') || v.startsWith('//') || /[\\\u0000-\u001f]/.test(v)) return fallback
+  const base = 'http://interne.invalid'
+  if (!URL.canParse(v, base)) return fallback
+  const url = new URL(v, base)
+  return url.origin === base && !url.pathname.startsWith('//') ? v : fallback
 }
 
 export const firstName = (m: Pick<Member, 'name' | 'email'>) =>

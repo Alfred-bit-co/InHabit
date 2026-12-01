@@ -24,6 +24,7 @@ const fixedPages: { path: string; priority: number; changeFrequency: Freq }[] = 
   { path: '/projets/concours', priority: 0.7, changeFrequency: 'weekly' },
   { path: '/actualites', priority: 0.7, changeFrequency: 'weekly' },
   { path: '/a-propos', priority: 0.6, changeFrequency: 'monthly' },
+  { path: '/tokushoho', priority: 0.3, changeFrequency: 'yearly' },
 ]
 
 const collections = [

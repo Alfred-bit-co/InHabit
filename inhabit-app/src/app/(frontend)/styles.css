@@ -2339,6 +2339,46 @@ a.card:hover .card-media img {
   margin: 1.5em 0;
 }
 
+/* Page /tokushoho : tableau des mentions de vente */
+.legal-title-ja {
+  font-size: clamp(1.6rem, 5vw, 3.2rem);
+  overflow-wrap: anywhere;
+}
+.legal-table {
+  width: 100%;
+  margin-top: 32px;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+.legal-table th,
+.legal-table td {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.legal-table tr:last-child > * {
+  border-bottom: 1px solid var(--line);
+}
+.legal-table th {
+  width: 40%;
+  padding-right: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.legal-table td {
+  white-space: pre-line;
+}
+.legal-table small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
 .gallery {
   columns: 2;
   column-gap: 20px;
