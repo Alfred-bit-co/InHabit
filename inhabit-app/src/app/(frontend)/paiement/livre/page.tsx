@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { SocialButtons } from '@/components/member/SocialButtons'
 import { PayButton } from '@/components/payments/PayButton'
 import { PayNotice } from '@/components/payments/PayNotice'
+import { SaleTermsLink } from '@/components/payments/SaleTermsLink'
 import { hasBookAccess } from '@/lib/bookAccess'
 import { firstName, getMember } from '@/lib/member'
 import { getPayloadClient, isMedia, mediaAlt, mediaUrl } from '@/lib/payload'
@@ -163,6 +164,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
                       <LockIcon /> Paiement chiffré et sécurisé (3D Secure). Vos numéros de carte ne passent jamais par
                       ce site.
                     </p>
+                    <SaleTermsLink />
                   </div>
                 </div>
               )}

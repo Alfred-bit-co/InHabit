@@ -125,6 +125,7 @@ export interface Config {
     coaching: Coaching;
     'appointment-settings': AppointmentSetting;
     'site-settings': SiteSetting;
+    tokushoho: Tokushoho;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
@@ -135,6 +136,7 @@ export interface Config {
     coaching: CoachingSelect<false> | CoachingSelect<true>;
     'appointment-settings': AppointmentSettingsSelect<false> | AppointmentSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
+    tokushoho: TokushohoSelect<false> | TokushohoSelect<true>;
   };
   locale: null;
   widgets: {
@@ -1654,6 +1656,47 @@ export interface SiteSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tokushoho".
+ */
+export interface Tokushoho {
+  id: number;
+  legalName?: string | null;
+  legalNameOnRequest?: boolean | null;
+  address?: string | null;
+  addressOnRequest?: boolean | null;
+  phone?: string | null;
+  phoneOnRequest?: boolean | null;
+  /**
+   * Vide = « À compléter » sur la page.
+   */
+  email?: string | null;
+  manager?: string | null;
+  /**
+   * Prix TTC, taxe de consommation incluse.
+   */
+  price?: string | null;
+  /**
+   * Par exemple : livraison, frais de connexion.
+   */
+  extraFees?: string | null;
+  paymentMethods?: string | null;
+  paymentTiming?: string | null;
+  delivery?: string | null;
+  returnsDefective?: string | null;
+  returnsOther?: string | null;
+  /**
+   * Par exemple : navigateur récent pour la liseuse.
+   */
+  requirements?: string | null;
+  /**
+   * Vide = la ligne n’apparaît pas.
+   */
+  supportHours?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home_select".
  */
 export interface HomeSelect<T extends boolean = true> {
@@ -1912,6 +1955,32 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         url?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tokushoho_select".
+ */
+export interface TokushohoSelect<T extends boolean = true> {
+  legalName?: T;
+  legalNameOnRequest?: T;
+  address?: T;
+  addressOnRequest?: T;
+  phone?: T;
+  phoneOnRequest?: T;
+  email?: T;
+  manager?: T;
+  price?: T;
+  extraFees?: T;
+  paymentMethods?: T;
+  paymentTiming?: T;
+  delivery?: T;
+  returnsDefective?: T;
+  returnsOther?: T;
+  requirements?: T;
+  supportHours?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PayButton } from '@/components/payments/PayButton'
 import { PayNotice } from '@/components/payments/PayNotice'
+import { SaleTermsLink } from '@/components/payments/SaleTermsLink'
 import { formatMonthFr } from '@/lib/dates'
 import { getMember } from '@/lib/member'
 import { getPayloadClient } from '@/lib/payload'
@@ -66,6 +67,7 @@ export default async function PayCoachingPage({ searchParams }: { searchParams: 
                   >
                     Me connecter pour payer <span className="arrow">→</span>
                   </Link>
+                  <SaleTermsLink />
                 </div>
               ) : canPay ? (
                 <form action={payCoaching} className="pay-box">
@@ -82,6 +84,7 @@ export default async function PayCoachingPage({ searchParams }: { searchParams: 
                     <LockIcon /> Paiement sécurisé. Vos données bancaires sont saisies chez notre prestataire de paiement,
                     jamais sur ce site.
                   </p>
+                  <SaleTermsLink />
                 </form>
               ) : (
                 <p className="muted">

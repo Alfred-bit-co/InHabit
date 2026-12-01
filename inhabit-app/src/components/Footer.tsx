@@ -68,9 +68,12 @@ export function Footer({ settings }: { settings: SiteSetting }) {
 
         <div className="footer-bottom">
           <span>© {year} {settings.siteName || 'InHabit_Archi'}. Tous droits réservés.</span>
-          <nav aria-label="Informations légales">
+          <nav aria-label="Informations légales" style={{ flexWrap: 'wrap' }}>
             <Link href="/mentions-legales">Mentions légales</Link>
             <Link href="/confidentialite">Confidentialité</Link>
+            <Link href="/tokushoho">
+              <span lang="ja">特定商取引法</span> / Mentions de vente
+            </Link>
           </nav>
         </div>
       </div>
