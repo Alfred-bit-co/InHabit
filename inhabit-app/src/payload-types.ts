@@ -1619,7 +1619,7 @@ export interface Book {
       }[]
     | null;
   /**
-   * Ajoutez autant de pages que vous voulez. Les 3 premières sont affichées ; les suivantes s’ouvrent en agrandissant une image (une pastille « +N » indique combien il en reste).
+   * Ajoutez autant de pages que vous voulez : les 3 dernières ajoutées (les plus récentes, en bas de la liste) sont affichées. Les autres se voient en agrandissant une image : une pastille « +N » indique combien il en reste.
    */
   excerpts?:
     | {

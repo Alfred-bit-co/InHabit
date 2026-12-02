@@ -95,7 +95,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
               </div>
             </div>
             <BookPages
-              pages={excerpts.map((e, i) => ({
+              // Les dernières pages ajoutées dans l'admin en premier : les 3 plus récentes sont affichées
+              pages={[...excerpts].reverse().map((e, i) => ({
                 id: e.id ?? String(i),
                 src: mediaUrl(e.image, 'large') ?? '',
                 alt: mediaAlt(e.image, e.caption || `Page ${i + 1} du livre ${book.title || 'CONCEPT'}`),

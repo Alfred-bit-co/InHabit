@@ -1858,9 +1858,10 @@ html.lightbox-open body {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(24, 20, 16, 0.42);
-  -webkit-backdrop-filter: blur(18px) saturate(0.9);
-  backdrop-filter: blur(18px) saturate(0.9);
+  /* Bordure transparente et floutée : on devine la page derrière */
+  background: rgba(24, 20, 16, 0.18);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   animation: lightboxIn 0.35s var(--ease);
 }
 @keyframes lightboxIn {
@@ -1884,7 +1885,8 @@ html.lightbox-open body {
   flex: 0 0 100%;
   display: grid;
   place-items: center;
-  padding: clamp(56px, 8vh, 88px) clamp(12px, 5vw, 72px) clamp(84px, 12vh, 110px);
+  /* L'image couvre presque tout l'écran ; en bas, la place de la barre de navigation */
+  padding: clamp(12px, 2.2vw, 28px) clamp(12px, 2.2vw, 28px) clamp(72px, 9vh, 84px);
   scroll-snap-align: center;
   scroll-snap-stop: always;
   cursor: zoom-out;
@@ -1898,9 +1900,9 @@ html.lightbox-open body {
   cursor: default;
 }
 .lightbox-slide img {
-  max-width: min(1200px, 100%);
-  max-height: calc(100vh - clamp(150px, 22vh, 200px));
-  max-height: calc(100dvh - clamp(150px, 22vh, 200px));
+  max-width: 100%;
+  max-height: calc(100vh - clamp(84px, 11.2vh, 112px));
+  max-height: calc(100dvh - clamp(84px, 11.2vh, 112px));
   width: auto;
   height: auto;
   object-fit: contain;
@@ -1931,6 +1933,19 @@ html.lightbox-open body {
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
   min-width: 4ch;
+}
+.lightbox-caption {
+  max-width: min(46vw, 420px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  color: #5c5247;
+}
+@media (max-width: 520px) {
+  .lightbox-caption {
+    display: none;
+  }
 }
 .lightbox-nav {
   display: flex;

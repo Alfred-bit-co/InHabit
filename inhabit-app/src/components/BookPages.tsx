@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 export type BookPage = { id: string; src: string; alt: string; caption?: string | null }
 
 /**
- * Pages du livre : les `visible` premières s'affichent, avec une pastille « +N » s'il en reste.
+ * Pages du livre (les plus récentes d'abord) : les `visible` premières s'affichent, avec une pastille « +N » s'il en reste.
  * Un clic agrandit l'image sur un fond flou :
  * - toucher l'image passe à la suivante (la dernière referme) ;
  * - toucher le fond flou referme ;
@@ -143,7 +143,6 @@ export function BookPages({ pages, visible = 3 }: { pages: BookPage[]; visible?:
                       loading={Math.abs(i - open) <= 1 ? undefined : 'lazy'}
                       onClick={() => go(i + 1)}
                     />
-                    {p.caption && <figcaption>{p.caption}</figcaption>}
                   </figure>
                 </div>
               ))}
@@ -153,6 +152,7 @@ export function BookPages({ pages, visible = 3 }: { pages: BookPage[]; visible?:
               <span className="lightbox-count" aria-live="polite">
                 {index + 1} / {pages.length}
               </span>
+              {pages[index]?.caption && <span className="lightbox-caption">{pages[index].caption}</span>}
               <div className="lightbox-nav">
                 <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Page précédente">
                   ←
