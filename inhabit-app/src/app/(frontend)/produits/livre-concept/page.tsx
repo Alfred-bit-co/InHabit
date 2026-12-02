@@ -1,7 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import { BookPages } from '@/components/BookPages'
 import { PayNotice } from '@/components/payments/PayNotice'
+import { ProductCard } from '@/components/ProductCard'
 import { ProductsNav } from '@/components/ProductsNav'
 import { RichText } from '@/components/RichText'
 import { getPayloadClient, isMedia, mediaAlt, mediaUrl } from '@/lib/payload'
@@ -22,6 +24,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   const editions = book.editions ?? []
   const cardPayments = paymentsEnabled()
   const excerpts = (book.excerpts ?? []).filter((e) => isMedia(e.image))
+  const preorder = book.preorderUrl?.trim() || null
 
   return (
     <>
@@ -44,9 +47,20 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
             {book.subtitle && <p className="lead" style={{ color: 'var(--beige)' }}>{book.subtitle}</p>}
             {book.pitch && <p className="lead">{book.pitch}</p>}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
-              <a href="#editions" className="btn btn-accent">
-                Commander le livre
-              </a>
+              {preorder ? (
+                <a href={preorder} className="btn btn-accent" target="_blank" rel="noopener noreferrer">
+                  Précommander le livre <span className="arrow">↗</span>
+                </a>
+              ) : (
+                <a href="#editions" className="btn btn-accent">
+                  Commander le livre
+                </a>
+              )}
+              {preorder && (
+                <a href="#editions" className="btn btn-ghost">
+                  Formats et prix
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -80,14 +94,15 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
                 <h2>Feuilleter quelques pages.</h2>
               </div>
             </div>
-            <div className="excerpts">
-              {excerpts.map((e) => (
-                <figure key={e.id}>
-                  <img src={mediaUrl(e.image, 'large') ?? ''} alt={mediaAlt(e.image, e.caption ?? '')} loading="lazy" />
-                  {e.caption && <figcaption>{e.caption}</figcaption>}
-                </figure>
-              ))}
-            </div>
+            <BookPages
+              // Les dernières pages ajoutées dans l'admin en premier : les 3 plus récentes sont affichées
+              pages={[...excerpts].reverse().map((e, i) => ({
+                id: e.id ?? String(i),
+                src: mediaUrl(e.image, 'large') ?? '',
+                alt: mediaAlt(e.image, e.caption || `Page ${i + 1} du livre ${book.title || 'CONCEPT'}`),
+                caption: e.caption,
+              }))}
+            />
           </div>
         </section>
       )}
@@ -102,57 +117,54 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
           </div>
           <PayNotice status={paiement} />
           {editions.length ? (
-            <div className="grid grid-3">
+            <div className="product-grid">
               {editions.map((ed) => {
                 const buy = cardPayments && isCardPayable(ed) && ed.id ? checkoutPath(ed.id) : null
-                // Édition numérique : toute la carte mène à la commande (compte, paiement, espace membre)
-                const wholeCard = Boolean(buy && ed.digitalAccess)
+                const soon = ed.available === false
+                // Édition numérique payable : la carte mène à la commande (compte, paiement, espace membre).
+                // Édition papier : la carte mène au site de précommande.
+                const paper = !ed.digitalAccess
+                const href = soon ? null : buy && ed.digitalAccess ? buy : paper && preorder ? preorder : buy
                 return (
-                <div key={ed.id} className={`edition${wholeCard ? ' edition-buyable' : ''}`}>
-                  {wholeCard && buy && (
-                    // Toute la carte est cliquable ; le vrai bouton ci-dessous reste le lien accessible
-                    <Link href={buy} className="edition-overlay" aria-hidden="true" tabIndex={-1} />
-                  )}
-                  {isMedia(ed.cover) && (
-                    <img
-                      src={mediaUrl(ed.cover, 'card') ?? ''}
-                      alt={mediaAlt(ed.cover, ed.name)}
-                      style={{ borderRadius: 10, aspectRatio: '3/4', objectFit: 'cover', marginBottom: 6 }}
-                    />
-                  )}
-                  <h3 style={{ margin: 0 }}>{ed.name}</h3>
-                  {ed.format && <span className="muted">{ed.format}</span>}
-                  {(ed.price || (ed.payByCard && ed.priceAmount)) && (
-                    <span className="price">{ed.price || formatMoney(ed.priceAmount, ed.currency)}</span>
-                  )}
-                  {ed.digitalAccess && (
-                    <span className="muted edition-note">
-                      {ed.accessDays ? `Espace membre : ${ed.accessDays} jours de lecture en ligne` : 'Espace membre : lecture en ligne à vie'}
-                    </span>
-                  )}
-                  <div className="links">
-                    {ed.available === false ? (
-                      <span className="tag tag-neutral">Bientôt disponible</span>
-                    ) : (
-                      <>
-                        {buy && (
-                          <Link
-                            href={buy}
-                            className="btn btn-accent btn-sm"
-                            aria-label={`Commander ${ed.name} et payer par carte`}
-                          >
-                            <CardIcon /> {ed.digitalAccess ? 'Acheter et lire en ligne' : 'Payer par carte'}
-                          </Link>
-                        )}
-                        {(ed.links ?? []).map((l) => (
-                          <a key={l.id} href={l.url} className="btn btn-beige btn-sm" target="_blank" rel="noopener noreferrer">
-                            {l.label}
-                          </a>
-                        ))}
-                      </>
-                    )}
-                  </div>
-                </div>
+                  <ProductCard
+                    key={ed.id}
+                    href={href}
+                    cursor={href === preorder ? 'Précommander' : 'Commander'}
+                    title={ed.name}
+                    subtitle={ed.format}
+                    image={isMedia(ed.cover) ? { src: mediaUrl(ed.cover, 'card') ?? '', alt: mediaAlt(ed.cover, ed.name) } : null}
+                    price={ed.price || (ed.payByCard && ed.priceAmount ? formatMoney(ed.priceAmount, ed.currency) : null)}
+                    note={
+                      ed.digitalAccess
+                        ? ed.accessDays
+                          ? `Espace membre : ${ed.accessDays} jours de lecture en ligne`
+                          : 'Espace membre : lecture en ligne à vie'
+                        : null
+                    }
+                    actions={
+                      soon ? (
+                        <span className="tag tag-neutral">Bientôt disponible</span>
+                      ) : (
+                        <>
+                          {buy && (
+                            <Link href={buy} className="btn btn-accent btn-sm" aria-label={`Commander ${ed.name} et payer par carte`}>
+                              <CardIcon /> {ed.digitalAccess ? 'Acheter et lire en ligne' : 'Payer par carte'}
+                            </Link>
+                          )}
+                          {paper && preorder && (
+                            <a href={preorder} className="btn btn-accent btn-sm" target="_blank" rel="noopener noreferrer">
+                              Précommander <span className="arrow">↗</span>
+                            </a>
+                          )}
+                          {(ed.links ?? []).map((l) => (
+                            <a key={l.id} href={l.url} className="btn btn-beige btn-sm" target="_blank" rel="noopener noreferrer">
+                              {l.label}
+                            </a>
+                          ))}
+                        </>
+                      )
+                    }
+                  />
                 )
               })}
             </div>

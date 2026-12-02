@@ -3,10 +3,11 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { logoutMember } from '@/app/(frontend)/espace-membre/actions'
-import { IconBag, IconBook, IconBookmark, IconLibrary, IconLogout, IconUser } from './icons'
+import { IconBag, IconBook, IconBookmark, IconGrid, IconLibrary, IconLogout, IconUser } from './icons'
 
 const ITEMS = [
   { href: '/espace-membre', label: 'Ma bibliothèque', Icon: IconLibrary, exact: true },
+  { href: '/espace-membre/produits', label: 'Tous les produits', Icon: IconGrid },
   { href: '/espace-membre/lecture', label: 'Lire CONCEPT', Icon: IconBook },
   { href: '/espace-membre/marque-pages', label: 'Marque-pages', Icon: IconBookmark },
   { href: '/espace-membre/achats', label: 'Mes achats', Icon: IconBag },

@@ -27,7 +27,14 @@ const BOOK_PAGE = '/produits/livre-concept#editions'
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ edition?: string; paiement?: string }> }) {
   const { edition: editionId = '', paiement } = await searchParams
   const payload = await getPayloadClient()
-  const [book, member] = await Promise.all([payload.findGlobal({ slug: 'book', depth: 1 }), getMember()])
+  const [book, member, space] = await Promise.all([
+    payload.findGlobal({ slug: 'book', depth: 1 }),
+    getMember(),
+    payload.findGlobal({ slug: 'member-space', depth: 0 }),
+  ])
+  // Accès ouvert après la validation du paiement par l'administrateur (réglage de l'espace membre)
+  const manual = space.manualValidation !== false
+  const delay = space.validationDelay?.trim() || '2 à 3 jours'
   const edition = (book.editions ?? []).find((e) => e.id === editionId)
   if (!edition || !isCardPayable(edition) || !paymentsEnabled()) redirect(`/produits/livre-concept?paiement=indisponible#editions`)
 
@@ -44,7 +51,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
 
   const included = [
     digital && (edition.accessDays ? `${edition.accessDays} jours de lecture en ligne` : 'Lecture en ligne à vie'),
-    digital && 'Accès immédiat à votre espace membre',
+    digital && (manual ? `Accès ouvert après validation du paiement (${delay} maximum)` : 'Accès immédiat à votre espace membre'),
     digital && 'Reprise de la lecture et marque-pages',
     edition.requiresShipping && 'Livre imprimé livré chez vous',
   ].filter((x): x is string => Boolean(x))
@@ -177,7 +184,9 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
               </h2>
               <p className="muted" style={{ margin: 0 }}>
                 {digital
-                  ? `Dès le paiement confirmé, votre espace membre s’ouvre et vous pouvez lire ${title} en ligne.`
+                  ? manual
+                    ? `Après le paiement, il doit être vérifié et validé par l’administrateur (${delay} maximum). Vous recevez alors un email et pouvez lire ${title} en ligne.`
+                    : `Dès le paiement confirmé, votre espace membre s’ouvre et vous pouvez lire ${title} en ligne.`
                   : 'Dès le paiement confirmé, nous préparons votre livre et vous recevez un email de confirmation.'}
               </p>
             </div>

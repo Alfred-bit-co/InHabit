@@ -19,5 +19,6 @@ export const IconLogout = ({ size = 18 }: P) =>
 export const IconArrowLeft = ({ size = 18 }: P) => svg(size, <path d="M19 12H5m6-6-6 6 6 6" />)
 export const IconChevron = ({ size = 18, dir = 'right' }: P & { dir?: 'left' | 'right' }) =>
   svg(size, <path d={dir === 'right' ? 'm9 5 7 7-7 7' : 'm15 5-7 7 7 7'} />)
+export const IconGrid = ({ size = 18 }: P) => svg(size, <><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>)
 export const IconLock = ({ size = 16 }: P) => svg(size, <><rect x="4.5" y="11" width="15" height="9.5" rx="2" /><path d="M8 11V7.5a4 4 0 0 1 8 0V11" /></>)
 export const IconText = ({ size = 18 }: P) => svg(size, <><path d="M4 18 9 6l5 12M5.8 14h6.4" /><path d="M15 18l3-7 3 7M15.9 16h4.2" /></>)

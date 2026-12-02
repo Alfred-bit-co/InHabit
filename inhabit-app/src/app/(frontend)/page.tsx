@@ -2,46 +2,36 @@
 import Link from 'next/link'
 import { BookCover3D, type BookCover } from '@/components/BookCover3D'
 import { HeroCarousel, type HeroSlide } from '@/components/HeroCarousel'
+import { ProductCard } from '@/components/ProductCard'
 import { CountUp } from '@/components/motion/CountUp'
 import { SplitText } from '@/components/motion/SplitText'
 import { TextReveal } from '@/components/motion/TextReveal'
 import { Tilt } from '@/components/motion/Tilt'
 import { YouTubeEmbed } from '@/components/YouTubeEmbed'
 import { countryName } from '@/lib/africa'
-import { EVENT_TYPES, NEWS_TYPES, PROJECT_STATUS } from '@/lib/constants'
+import { EVENT_TYPES, NEWS_TYPES } from '@/lib/constants'
 import { formatShortDate } from '@/lib/dates'
 import { getPayloadClient, getSettings, isMedia, mediaAlt, mediaUrl } from '@/lib/payload'
 import { fetchChannelVideos, fromCollection, type YtVideo } from '@/lib/youtube'
 
-/** Préfixe des fichiers de public/ (vide en ligne ; « /InHabit » pour l'export statique GitHub Pages). */
-const ASSETS = process.env.NEXT_BASE_PATH || ''
-
 export default async function HomePage() {
   const payload = await getPayloadClient()
-  const [settings, home, book, coaching, rdv, news, projects, events, featuredVideo, latestSaved, allProjects] = await Promise.all([
+  const [settings, home, book, coaching, rdv, news, projects, events, featuredVideo, latestSaved] = await Promise.all([
     getSettings(),
     payload.findGlobal({ slug: 'home', depth: 1 }),
     payload.findGlobal({ slug: 'book', depth: 1 }),
     payload.findGlobal({ slug: 'coaching', depth: 0 }),
     payload.findGlobal({ slug: 'appointment-settings', depth: 0 }),
-    payload.find({ collection: 'news', where: { published: { equals: true } }, sort: '-date', limit: 4 }),
+    payload.find({ collection: 'news', where: { published: { equals: true } }, sort: '-date', limit: 5 }),
     payload.find({ collection: 'projects', where: { published: { equals: true } }, sort: 'order', limit: 6 }),
     payload.find({
       collection: 'events',
       where: { and: [{ published: { equals: true } }, { status: { not_equals: 'termine' } }] },
       sort: 'startDate',
-      limit: 2,
+      limit: 3,
     }),
     payload.find({ collection: 'videos', where: { featured: { equals: true } }, sort: '-publishedAt', limit: 1 }),
     payload.find({ collection: 'videos', sort: '-publishedAt', limit: 1 }),
-    payload.find({
-      collection: 'projects',
-      where: { published: { equals: true } },
-      limit: 500,
-      depth: 0,
-      pagination: false,
-      select: { country: true, countryOther: true },
-    }),
   ])
 
   // Vidéo mise en avant : choix manuel > dernière vidéo de la chaîne > dernière vidéo enregistrée
@@ -79,12 +69,6 @@ export default async function HomePage() {
         return { key: `m${m.id}`, href: '/projets', src: mediaUrl(m, 'large') ?? '', alt: m.alt || '', title: m.alt || 'Projet', place: '' }
       })
     : projects.docs.filter((p) => isMedia(p.cover)).slice(0, 5).map(projectItem)
-  const featured = projects.docs.filter((p) => p.featured).slice(0, 3)
-  const bento = featured.length >= 3 ? featured : projects.docs.slice(0, 3)
-  const projectCount = allProjects.docs.length
-  const countryCount = new Set(
-    allProjects.docs.map((p) => countryName(p.country, p.countryOther)).filter(Boolean),
-  ).size
 
   // Couvertures du livre : une par édition (FR, EN…), qui se remplacent en boucle.
   const bookCovers: BookCover[] = []
@@ -107,7 +91,9 @@ export default async function HomePage() {
       date: n.date,
       type: NEWS_TYPES[n.type],
       title: n.title,
-      thumb: mediaUrl(n.cover, 'thumb'),
+      text: n.excerpt,
+      image: mediaUrl(n.cover, 'card'),
+      alt: mediaAlt(n.cover, n.title),
     })),
     ...events.docs.map((e) => ({
       key: `e${e.id}`,
@@ -115,11 +101,16 @@ export default async function HomePage() {
       date: e.startDate ?? e.createdAt,
       type: EVENT_TYPES[e.type],
       title: e.title,
-      thumb: mediaUrl(e.cover, 'thumb'),
+      text: e.summary,
+      image: mediaUrl(e.cover, 'card'),
+      alt: mediaAlt(e.cover, e.title),
     })),
   ]
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 5)
+  const [lead, ...others] = updates
+  const preorder = book.preorderUrl?.trim() || null
+  const bookScale = Math.min(150, Math.max(50, book.cover3dSize || 100)) / 100
 
   const title = home.heroTitle || 'Architecture'
   const subtitle = home.heroSubtitle || 'begins as'
@@ -164,7 +155,7 @@ export default async function HomePage() {
             <div className="expand-gallery fade-up d3">
               {gallery.map((g) => (
                 <Link key={g.key} href={g.href} data-cursor="Voir">
-                  <img src={g.src} alt={g.alt} loading="lazy" />
+                  <img src={g.src} alt={g.alt} loading="lazy" decoding="async" />
                   <span className="label">
                     <span>
                       <strong>{g.title}</strong>
@@ -208,86 +199,65 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ───── Projets ───── */}
-      {bento.length > 0 && (
-        <section className="section section-alt section-projets">
+      {/* ───── Actualités (à la place des projets sélectionnés) ───── */}
+      {lead && (
+        <section className="section section-alt">
           <div className="container">
             <div className="section-head" data-reveal>
               <div>
-                <span className="eyebrow">Projets sélectionnés</span>
+                <span className="eyebrow">Actualités</span>
                 <h2>
-                  Des lieux pensés pour être <em>habités</em>.
+                  Ce qui se passe <em>en ce moment</em>.
                 </h2>
-                <p>
-                  Habitat, équipements, concours : chaque projet part de son contexte, de son climat et de ceux qui
-                  l’habiteront.
-                </p>
               </div>
-              <Link href="/projets" className="link-arrow">
-                Tous les projets
+              <Link href="/actualites" className="link-arrow">
+                Toutes les actualités
               </Link>
             </div>
-            {/* Bannière de la chaîne, à ses proportions d'origine (6:1, comme une bannière YouTube) */}
-            <div className="projects-banner">
-              <figure data-reveal="clip">
-                <img
-                  src={`${ASSETS}/images/banniere-projets.webp`}
-                  srcSet={`${ASSETS}/images/banniere-projets-1080.webp 1080w, ${ASSETS}/images/banniere-projets.webp 2158w`}
-                  sizes="(max-width: 1360px) 100vw, 1248px"
-                  width={2158}
-                  height={357}
-                  alt="Cinq maisons conçues par Warren AYITOU, au milieu de la végétation tropicale : « In questioning space, we redefine habit… for architecture begins as art. »"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </figure>
-            </div>
-            <div className="bento">
-              {bento.map((p, i) => (
-                <Link
-                  key={p.id}
-                  href={`/projets/${p.slug}`}
-                  className="bento-item"
-                  data-reveal="clip"
-                  data-cursor="Voir"
-                  style={{ ['--d' as string]: `${i * 0.15}s` }}
-                >
-                  <img src={mediaUrl(p.cover, 'large') ?? ''} alt={mediaAlt(p.cover, p.title)} loading="lazy" />
-                  <div className="bento-info">
-                    <span>
-                      {[countryName(p.country, p.countryOther), p.year, p.status && PROJECT_STATUS[p.status]]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                    <h3>{p.title}</h3>
-                    {i === 0 && p.summary && <p>{p.summary}</p>}
-                  </div>
-                  <i className="bento-go" aria-hidden="true">
-                    →
-                  </i>
-                </Link>
-              ))}
-              <Link
-                href="/projets"
-                className="bento-item bento-card"
-                data-reveal
-                style={{ ['--d' as string]: `${bento.length * 0.15}s` }}
-              >
-                <span className="bento-card-label">Portfolio</span>
-                <span className="bento-figures">
-                  <span>
-                    <strong>{projectCount}</strong> projet{projectCount > 1 ? 's' : ''}
-                  </span>
-                  {countryCount > 0 && (
-                    <span>
-                      <strong>{countryCount}</strong> pays
+            <div className={`news-board${others.length ? '' : ' is-single'}`}>
+              <Link href={lead.href} className="news-lead" data-reveal data-cursor="Lire">
+                <span className="news-lead-media">
+                  {lead.image ? (
+                    <img src={lead.image} alt={lead.alt} loading="lazy" decoding="async" />
+                  ) : (
+                    <span className="news-fallback" aria-hidden="true">
+                      {formatShortDate(String(lead.date))}
                     </span>
                   )}
+                  {lead.type && <span className="news-chip">{lead.type}</span>}
                 </span>
-                <span className="bento-card-cta">
-                  Explorer la carte des projets <i aria-hidden="true">→</i>
+                <span className="news-lead-body">
+                  <time dateTime={String(lead.date)}>{formatShortDate(String(lead.date))}</time>
+                  <h3>{lead.title}</h3>
+                  {lead.text && <p>{lead.text}</p>}
+                  <span className="news-more">
+                    Lire la suite <i aria-hidden="true">→</i>
+                  </span>
                 </span>
               </Link>
+              {others.length > 0 && (
+                <ol className="news-list">
+                  {others.map((u, i) => (
+                    <li key={u.key} data-reveal style={{ ['--d' as string]: `${0.1 + i * 0.08}s` }}>
+                      <Link href={u.href} className="news-item">
+                        <span className="news-item-media" aria-hidden="true">
+                          {u.image ? <img src={u.image} alt="" loading="lazy" decoding="async" /> : <span>{u.type?.charAt(0)}</span>}
+                        </span>
+                        <span className="news-item-body">
+                          <span className="news-meta">
+                            {u.type && <span>{u.type}</span>}
+                            <time dateTime={String(u.date)}>{formatShortDate(String(u.date))}</time>
+                          </span>
+                          <strong>{u.title}</strong>
+                        </span>
+                        <i className="news-go" aria-hidden="true">
+                          →
+                        </i>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
           </div>
         </section>
@@ -325,7 +295,7 @@ export default async function HomePage() {
       {/* ───── Livre CONCEPT ───── */}
       <section className="section section-sand">
         <div className="container split">
-          <div className="book-stage" data-reveal>
+          <div className="book-stage" data-reveal style={{ ['--book-scale' as string]: bookScale }}>
             <BookCover3D covers={bookCovers} />
           </div>
           <div data-reveal style={{ ['--d' as string]: '0.15s' }}>
@@ -353,9 +323,15 @@ export default async function HomePage() {
               <Link href="/produits/livre-concept" className="btn btn-dark">
                 Découvrir le livre <span className="arrow">→</span>
               </Link>
-              <Link href="/produits/livre-concept#editions" className="btn btn-ghost">
-                Commander
-              </Link>
+              {preorder ? (
+                <a href={preorder} className="btn btn-ghost" target="_blank" rel="noopener noreferrer">
+                  Précommander <span className="arrow">↗</span>
+                </a>
+              ) : (
+                <Link href="/produits/livre-concept#editions" className="btn btn-ghost">
+                  Commander
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -375,69 +351,55 @@ export default async function HomePage() {
               Tout voir
             </Link>
           </div>
-          <div className="grid grid-3">
-            <div className="service" data-reveal>
-              <span className="num">01 — Publication</span>
-              <h3>Livre {book.title || 'CONCEPT'}</h3>
-              <p>Apprendre à concevoir un concept architectural, avec plus de 120 architectes à travers le monde.</p>
-              <Link href="/produits/livre-concept" className="btn btn-ghost btn-sm">
-                Découvrir
-              </Link>
+          <div className="product-grid">
+            <div data-reveal>
+              <ProductCard
+                href={preorder || '/produits/livre-concept'}
+                cursor={preorder ? 'Précommander' : 'Voir'}
+                label="01 — Publication"
+                title={`Livre ${book.title || 'CONCEPT'}`}
+                description={book.pitch || 'Apprendre à concevoir un concept architectural, avec plus de 120 architectes à travers le monde.'}
+                image={bookCovers[0] ? { src: bookCovers[0].src, alt: bookCovers[0].alt } : null}
+                actions={
+                  <Link href="/produits/livre-concept" className="btn btn-beige btn-sm">
+                    Découvrir le livre
+                  </Link>
+                }
+              />
             </div>
-            <div className="service featured" data-reveal style={{ ['--d' as string]: '0.12s' }}>
-              <span className="num">02 — Accompagnement</span>
-              <h3>{coaching.title || 'Accompagnement CONCEPT'}</h3>
-              <p>{coaching.intro}</p>
-              <div className="price-box">
-                {coaching.price && <strong>{coaching.price}</strong>}
-                <span className="muted">{coaching.durationWeeks ?? 4} semaines · places limitées</span>
-              </div>
-              <Link href="/produits/accompagnement" className="btn btn-beige btn-sm">
-                Réserver une place <span className="arrow">→</span>
-              </Link>
+            <div data-reveal style={{ ['--d' as string]: '0.12s' }}>
+              <ProductCard
+                href="/produits/accompagnement"
+                label="02 — Accompagnement"
+                title={coaching.title || 'Accompagnement CONCEPT'}
+                description={coaching.intro}
+                price={coaching.price}
+                priceNote={`${coaching.durationWeeks ?? 4} semaines · places limitées`}
+                actions={
+                  <Link href="/produits/accompagnement" className="btn btn-accent btn-sm">
+                    Réserver une place <span className="arrow">→</span>
+                  </Link>
+                }
+              />
             </div>
-            <div className="service" data-reveal style={{ ['--d' as string]: '0.24s' }}>
-              <span className="num">03 — Gratuit</span>
-              <h3>{rdv.title || 'Rendez-vous architectural'}</h3>
-              <p>{rdv.intro}</p>
-              <Link href="/produits/rendez-vous" className="btn btn-ghost btn-sm">
-                Choisir un créneau
-              </Link>
+            <div data-reveal style={{ ['--d' as string]: '0.24s' }}>
+              <ProductCard
+                href="/produits/rendez-vous"
+                label="03 — Gratuit"
+                title={rdv.title || 'Rendez-vous architectural'}
+                description={rdv.intro}
+                price="Gratuit"
+                priceNote={`${rdv.durationMinutes ?? 30} min`}
+                actions={
+                  <Link href="/produits/rendez-vous" className="btn btn-beige btn-sm">
+                    Choisir un créneau
+                  </Link>
+                }
+              />
             </div>
           </div>
         </div>
       </section>
-
-      {/* ───── Actualités ───── */}
-      {updates.length > 0 && (
-        <section className="section section-alt">
-          <div className="container">
-            <div className="section-head" data-reveal>
-              <div>
-                <span className="eyebrow">Actualités</span>
-                <h2>
-                  Ce qui se passe <em>en ce moment</em>.
-                </h2>
-              </div>
-              <Link href="/actualites" className="link-arrow">
-                Toutes les actualités
-              </Link>
-            </div>
-            <div className="rows" data-reveal>
-              {updates.map((u) => (
-                <Link key={u.key} href={u.href} className="row">
-                  <time dateTime={String(u.date)}>{formatShortDate(String(u.date))}</time>
-                  <span className="type">{u.type}</span>
-                  <h3>{u.title}</h3>
-                  <span className="thumb" aria-hidden="true">
-                    {u.thumb && <img src={u.thumb} alt="" loading="lazy" />}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* ───── Appels à l'action ───── */}
       <section className="section-tight">

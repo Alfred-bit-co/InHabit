@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto'
 import type { Payload } from 'payload'
-import type { Order } from '@/payload-types'
+import type { Member, Order } from '@/payload-types'
 import { accessAfterRefund, accessFields, addPurchase, readAccess } from './access'
 import { type Tx, withPaymentLock } from './lock'
 import { formatMoney, fromMinorUnits, toMinorUnits } from './money'
@@ -15,6 +15,51 @@ export function newOrderReference() {
 }
 
 const relId = (rel: number | { id: number } | null | undefined) => (typeof rel === 'object' ? rel?.id : rel)
+
+/** Identifiants d'une liste de relations (identifiants seuls, ou documents). */
+const relIds = (rels: (number | { id: number })[] | null | undefined) =>
+  (rels ?? []).map((r) => (typeof r === 'object' ? r.id : r))
+
+/** Cette commande ouvre-t-elle un accès dans l'espace membre (lecture du livre, produit) ? */
+const opensAccess = (o: Pick<Order, 'grantsBookAccess' | 'memberProduct'>) => Boolean(o.grantsBookAccess || o.memberProduct)
+
+/** Réglage « Valider chaque paiement à la main » (activé par défaut). */
+async function manualValidation(payload: Payload, tx: Tx) {
+  try {
+    const space = await payload.findGlobal({ slug: 'member-space', depth: 0, req: tx() })
+    return space.manualValidation !== false
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Ouvre l'accès acheté par une commande, pour le compte connecté lors de la commande
+ * (jamais « par email » : ils ne sont pas vérifiés). Renvoie l'accès au livre constaté avant.
+ */
+async function grantAccess(payload: Payload, order: Order, tx: Tx, now: Date): Promise<string | undefined> {
+  const memberId = relId(order.member)
+  if (!memberId) return undefined
+  const member = await payload.findByID({ collection: 'members', id: memberId, depth: 0, disableErrors: true, req: tx() })
+  if (!member) return undefined
+  let accessBefore: string | undefined
+  const data: Partial<Member> = {}
+  // Lecture en ligne (à vie, ou prolonger l'abonnement)
+  if (order.grantsBookAccess) {
+    accessBefore = readAccess(member)
+    Object.assign(data, accessFields(addPurchase(accessBefore, order.accessDays, now)))
+  }
+  // Produit de l'espace membre
+  const productId = relId(order.memberProduct)
+  if (productId) {
+    const owned = relIds(member.unlockedProducts)
+    if (!owned.includes(productId)) data.unlockedProducts = [...owned, productId]
+  }
+  if (Object.keys(data).length) {
+    await payload.update({ collection: 'members', id: memberId, depth: 0, req: tx(), data })
+  }
+  return accessBefore
+}
 
 /** Ajoute une ligne datée à la note interne, sans répéter une ligne déjà présente. */
 function addNote(order: Pick<Order, 'note'>, text: string) {
@@ -74,22 +119,11 @@ export function fulfillPaidSession(payload: Payload, s: SessionSummary): Promise
     let note = order.note
     let accessBefore: string | undefined
 
-    // 2. Ouvrir la lecture en ligne (à vie, ou prolonger l'abonnement), uniquement pour le
-    //    compte connecté lors de la commande (jamais « par email » : ils ne sont pas vérifiés).
-    const memberId = relId(order.member)
-    if (order.grantsBookAccess && memberId) {
-      const member = await payload.findByID({ collection: 'members', id: memberId, depth: 0, disableErrors: true, req: tx() })
-      if (member) {
-        accessBefore = readAccess(member)
-        await payload.update({
-          collection: 'members',
-          id: memberId,
-          depth: 0,
-          req: tx(),
-          data: accessFields(addPurchase(accessBefore, order.accessDays, now)),
-        })
-      }
-    }
+    // 2. Accès (lecture du livre, produit de l'espace membre) : ouvert tout de suite,
+    //    ou après la validation de l'administrateur si le réglage le demande
+    const toValidate = opensAccess(order) && (await manualValidation(payload, tx))
+    const granted = opensAccess(order) && !toValidate
+    if (granted) accessBefore = await grantAccess(payload, order, tx, now)
 
     // 3. Accompagnement : réservation réglée
     const bookingId = relId(order.coachingBooking)
@@ -122,9 +156,11 @@ export function fulfillPaidSession(payload: Payload, s: SessionSummary): Promise
       id: order.id,
       depth: 0,
       req: tx(),
+      context: { validating: true },
       data: {
-        status: 'payee',
+        status: toValidate ? 'a-valider' : 'payee',
         paidAt: now.toISOString(),
+        accessGrantedAt: granted ? now.toISOString() : undefined,
         providerPaymentId: s.paymentId ?? undefined,
         email: email ?? undefined,
         customerName: order.customerName || s.customerName || undefined,
@@ -133,6 +169,36 @@ export function fulfillPaidSession(payload: Payload, s: SessionSummary): Promise
         note,
       },
     })
+  })
+}
+
+/**
+ * Validation d'un paiement par l'administrateur : ouvre l'accès, passe la commande en « Payée »
+ * (le membre reçoit un email). Sans effet si la commande n'est plus « à valider ».
+ */
+export function validateOrder(payload: Payload, orderId: string | number): Promise<{ ok: true } | { ok: false; error: string }> {
+  return withPaymentLock(payload, async (tx) => {
+    const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, disableErrors: true, req: tx() })
+    if (!order) return { ok: false, error: 'Commande introuvable.' }
+    if (order.status !== 'a-valider' || order.refundedAt || !order.paidAt) {
+      return { ok: false, error: 'Cette commande n’est pas (ou plus) en attente de validation.' }
+    }
+    const now = new Date()
+    const accessBefore = await grantAccess(payload, order, tx, now)
+    await payload.update({
+      collection: 'orders',
+      id: order.id,
+      depth: 0,
+      req: tx(),
+      context: { validating: true },
+      data: {
+        status: 'payee',
+        accessGrantedAt: now.toISOString(),
+        accessBefore,
+        note: addNote(order, 'Paiement vérifié et validé : accès ouvert.'),
+      },
+    })
+    return { ok: true }
   })
 }
 
@@ -197,14 +263,22 @@ export function refundOrder(payload: Payload, r: RefundSummary): Promise<Order |
     let note = order.note
 
     // 1. Accès au livre : on retire seulement ce que cette commande avait ouvert
+    //    (rien si le paiement attendait encore la validation de l'administrateur)
     const memberId = relId(order.member)
-    if (order.grantsBookAccess && order.paidAt && memberId) {
+    const hadAccess = order.status === 'payee' && Boolean(order.paidAt)
+    if (order.grantsBookAccess && hadAccess && memberId) {
       const member = await payload.findByID({ collection: 'members', id: memberId, depth: 0, disableErrors: true, req: tx() })
       if (member) {
         const { docs } = await payload.find({
           collection: 'orders',
           where: {
-            and: [{ member: { equals: memberId } }, { grantsBookAccess: { equals: true } }, { paidAt: { exists: true } }],
+            and: [
+              { member: { equals: memberId } },
+              { grantsBookAccess: { equals: true } },
+              { paidAt: { exists: true } },
+              // Seulement les commandes qui ont réellement ouvert l'accès (pas celles restées « à valider »)
+              { accessBefore: { exists: true } },
+            ],
           },
           pagination: false,
           depth: 0,
@@ -220,6 +294,36 @@ export function refundOrder(payload: Payload, r: RefundSummary): Promise<Order |
         } else if (next !== current) {
           await payload.update({ collection: 'members', id: memberId, data: accessFields(next), depth: 0, req: tx() })
         }
+      }
+    }
+
+    // 1 bis. Produit de l'espace membre : retiré, sauf s'il est payé par une autre commande
+    const productId = relId(order.memberProduct)
+    if (productId && hadAccess && memberId) {
+      const [member, others] = [
+        await payload.findByID({ collection: 'members', id: memberId, depth: 0, disableErrors: true, req: tx() }),
+        await payload.count({
+          collection: 'orders',
+          where: {
+            and: [
+              { member: { equals: memberId } },
+              { memberProduct: { equals: productId } },
+              { status: { equals: 'payee' } },
+              { id: { not_equals: order.id } },
+            ],
+          },
+          req: tx(),
+        }),
+      ]
+      const owned = relIds(member?.unlockedProducts)
+      if (member && !others.totalDocs && owned.includes(productId)) {
+        await payload.update({
+          collection: 'members',
+          id: memberId,
+          depth: 0,
+          req: tx(),
+          data: { unlockedProducts: owned.filter((id) => id !== productId) },
+        })
       }
     }
 
@@ -256,6 +360,7 @@ export function refundOrder(payload: Payload, r: RefundSummary): Promise<Order |
       id: order.id,
       depth: 0,
       req: tx(),
+      context: { validating: true },
       data: {
         status: 'remboursee',
         refundedAt: new Date().toISOString(),

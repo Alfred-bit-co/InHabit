@@ -2,7 +2,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
 import type { Member } from '@/payload-types'
-import { hasBookAccess } from './bookAccess'
+import { canReadBook } from './memberProducts'
 import { getPayloadClient } from './payload'
 
 /** Membre connecté (compte lecteur du site), ou null. Un administrateur n'est pas un membre. */
@@ -24,24 +24,24 @@ export async function requireMember(next = '/espace-membre'): Promise<Member> {
   return member
 }
 
-/** Page où un membre sans abonnement actif choisit et paie son accès. */
+/** Page de paiement de la lecture en ligne (éditions numériques du livre). */
 export const SUBSCRIBE_PATH = '/espace-membre/abonnement'
 
 /**
- * Pour TOUTES les pages de l'espace membre : il faut être connecté ET abonné.
- * Un compte créé (email ou Google) sans paiement confirmé n'entre pas : il est
- * envoyé vers la page d'abonnement.
+ * Pour les pages de LECTURE du livre : il faut être connecté ET pouvoir lire le livre
+ * (accès payé et validé, ou livre offert à tous dans l'admin). Sinon : page de paiement.
+ * Les autres pages de l'espace membre sont ouvertes à tout membre connecté (requireMember).
  */
 export async function requireSubscriber(next = '/espace-membre'): Promise<Member> {
   const member = await requireMember(next)
-  if (!hasBookAccess(member)) redirect(SUBSCRIBE_PATH)
+  if (!(await canReadBook(member))) redirect(SUBSCRIBE_PATH)
   return member
 }
 
-/** Membre connecté ET abonné, ou null (pour les actions et routes). */
+/** Membre connecté qui peut lire le livre, ou null (pour les actions et routes de lecture). */
 export async function getSubscriber(): Promise<Member | null> {
   const member = await getMember()
-  return member && hasBookAccess(member) ? member : null
+  return member && (await canReadBook(member)) ? member : null
 }
 
 /**

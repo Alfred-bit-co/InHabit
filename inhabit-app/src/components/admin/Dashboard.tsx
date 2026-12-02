@@ -4,6 +4,7 @@ import type { About, Coaching, Media } from '@/payload-types'
 import { computeMonths } from '@/lib/availability'
 import { formatMonthFr, toISODate, toISOMonth } from '@/lib/dates'
 import { CONTACT_REASONS } from '@/lib/constants'
+import { buildSearchEntries } from './AdminSearch'
 import { DashboardClient, type DashData, type Req } from './DashboardClient'
 
 /* Tableau de bord de l'admin : chiffres clés, graphiques et demandes reçues. */
@@ -305,6 +306,7 @@ export async function Dashboard({ payload, user }: Props) {
       price: coachingGlobal.price || null,
     },
     requests: reqs,
+    search: buildSearchEntries(payload),
   }
 
   return <DashboardClient data={data} />

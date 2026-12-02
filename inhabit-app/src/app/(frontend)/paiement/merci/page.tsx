@@ -26,11 +26,16 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
   }
 
   // Seul l'état enregistré compte : chez Stripe, une session remboursée reste « payée »
-  const paid = order?.status === 'payee' && Boolean(order.paidAt)
+  const toValidate = order?.status === 'a-valider' && Boolean(order.paidAt)
+  const paid = (order?.status === 'payee' || toValidate) && Boolean(order?.paidAt)
   const refunded = order?.status === 'remboursee'
 
-  const member = await getMember()
-  const opensReading = Boolean(order?.grantsBookAccess)
+  const [member, space] = await Promise.all([
+    getMember(),
+    toValidate ? getPayloadClient().then((p) => p.findGlobal({ slug: 'member-space', depth: 0 })) : null,
+  ])
+  const opensReading = Boolean(order?.grantsBookAccess || order?.memberProduct)
+  const delay = space?.validationDelay?.trim() || '2 à 3 jours'
 
   return (
     <section className="section">
@@ -39,7 +44,7 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
           {paid && order ? (
             <>
               <span className="pay-result-icon ok" aria-hidden="true">✓</span>
-              <span className="eyebrow">Paiement confirmé</span>
+              <span className="eyebrow">{toValidate ? 'Paiement reçu' : 'Paiement confirmé'}</span>
               <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)' }}>Merci pour votre achat.</h1>
               <p className="lead">
                 {order.label} — <strong>{formatMoney(order.amount, order.currency)}</strong>
@@ -47,6 +52,12 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
               <p className="muted">
                 Référence {order.reference}. Un reçu vient de vous être envoyé{order.email ? ` à ${order.email}` : ''}.
               </p>
+              {toValidate && (
+                <p className="form-status ok" role="status">
+                  Votre paiement doit maintenant être vérifié et validé par l’administrateur : comptez{' '}
+                  <strong>{delay} maximum</strong>. Vous recevrez un email dès que votre accès sera ouvert.
+                </p>
+              )}
               {order.shippingAddress && (
                 <p className="muted" style={{ whiteSpace: 'pre-line' }}>
                   Livraison à :<br />

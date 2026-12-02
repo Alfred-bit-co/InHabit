@@ -257,6 +257,30 @@ export const Book: GlobalConfig = {
     },
     { name: 'cover', type: 'upload', relationTo: 'media', label: 'Couverture' },
     { name: 'pitch', type: 'textarea', label: 'Accroche (accueil et page produits)' },
+    {
+      name: 'preorderUrl',
+      type: 'text',
+      label: 'Lien du site de précommande',
+      defaultValue: 'https://alfred-bit-co.github.io/Concept/',
+      validate: (v: unknown) =>
+        !v || /^https:\/\/[^\s]+$/i.test(String(v).trim()) || 'Indiquez une adresse complète qui commence par https://',
+      admin: {
+        description:
+          'Un clic sur le livre (page Produits, accueil, éditions papier) ouvre ce site. Laissez vide pour rester sur la page du livre.',
+      },
+    },
+    {
+      name: 'cover3dSize',
+      type: 'number',
+      label: 'Taille du livre 3D sur l’accueil (en %)',
+      defaultValue: 100,
+      min: 50,
+      max: 150,
+      admin: {
+        step: 5,
+        description: '100 = taille normale. Exemple : 80 pour le réduire, 120 pour l’agrandir (entre 50 et 150).',
+      },
+    },
     { name: 'presentation', type: 'richText', label: 'Présentation du livre' },
     { name: 'contents', type: 'richText', label: 'Contenu et démarche' },
     {
@@ -345,7 +369,12 @@ export const Book: GlobalConfig = {
     {
       name: 'excerpts',
       type: 'array',
-      label: 'Extraits (pages du livre)',
+      label: 'Pages du livre (galerie « Feuilleter quelques pages »)',
+      labels: { singular: 'Page', plural: 'Pages' },
+      admin: {
+        description:
+          'Ajoutez autant de pages que vous voulez : les 3 dernières ajoutées (les plus récentes, en bas de la liste) sont affichées. Les autres se voient en agrandissant une image : une pastille « +N » indique combien il en reste.',
+      },
       fields: [
         { name: 'image', type: 'upload', relationTo: 'media', required: true },
         { name: 'caption', type: 'text', label: 'Légende' },

@@ -7,7 +7,7 @@ import { extendAccess } from '../bookAccess'
  */
 export type AccessState = string
 
-type AccessOrder = Pick<Order, 'id' | 'status' | 'paidAt' | 'accessDays' | 'accessBefore' | 'refundedAt'>
+type AccessOrder = Pick<Order, 'id' | 'status' | 'paidAt' | 'accessGrantedAt' | 'accessDays' | 'accessBefore' | 'refundedAt'>
 
 export const readAccess = (m: Pick<Member, 'bookAccess' | 'bookAccessUntil'>): AccessState =>
   !m.bookAccess ? 'aucun' : m.bookAccessUntil ? new Date(m.bookAccessUntil).toISOString() : 'vie'
@@ -23,8 +23,11 @@ export const addPurchase = (s: AccessState, days: number | null | undefined, at:
 
 const time = (d?: string | null) => (d ? new Date(d).getTime() : 0)
 
+/** Date à laquelle la commande a ouvert l'accès : sa validation par l'administrateur, sinon son paiement. */
+const grantedAt = (o: AccessOrder) => time(o.accessGrantedAt || o.paidAt)
+
 const replay = (base: AccessState, orders: AccessOrder[]) =>
-  orders.reduce((s, o) => addPurchase(s, o.accessDays, new Date(time(o.paidAt))), base)
+  orders.reduce((s, o) => addPurchase(s, o.accessDays, new Date(grantedAt(o))), base)
 
 /**
  * Accès d'un membre après le remboursement total de `refundedId`.
@@ -39,10 +42,10 @@ const replay = (base: AccessState, orders: AccessOrder[]) =>
 export function accessAfterRefund(current: AccessState, orders: AccessOrder[], refundedId: Order['id']): AccessState | null {
   if (current === 'aucun') return 'aucun'
 
-  let chain = [...orders].sort((a, b) => time(a.paidAt) - time(b.paidAt) || Number(a.id) - Number(b.id))
+  let chain = [...orders].sort((a, b) => grantedAt(a) - grantedAt(b) || Number(a.id) - Number(b.id))
   // Achats déjà remboursés avant l'achat suivant : leur effet avait disparu, on repart de là
   for (let i = chain.length - 1; i > 0; i--) {
-    const start = time(chain[i].paidAt)
+    const start = grantedAt(chain[i])
     if (chain.slice(0, i).every((o) => o.refundedAt && time(o.refundedAt) <= start)) {
       chain = chain.slice(i)
       break
@@ -53,7 +56,7 @@ export function accessAfterRefund(current: AccessState, orders: AccessOrder[], r
 
   // L'accès constaté avant chaque achat doit s'expliquer par les achats précédents
   for (let i = 1; i < chain.length; i++) {
-    const at = time(chain[i].paidAt)
+    const at = grantedAt(chain[i])
     const active = chain.slice(0, i).filter((o) => !o.refundedAt || time(o.refundedAt) > at)
     if (chain[i].accessBefore && chain[i].accessBefore !== replay(base, active)) return null
   }

@@ -80,6 +80,19 @@ export const Members: CollectionConfig = {
       },
     },
     {
+      name: 'unlockedProducts',
+      type: 'relationship',
+      relationTo: 'member-products',
+      hasMany: true,
+      label: 'Produits débloqués',
+      // Ajoutés quand vous validez un paiement ; vous pouvez aussi en offrir un à la main
+      access: { create: adminFieldOnly, update: adminFieldOnly },
+      admin: {
+        position: 'sidebar',
+        description: 'Ajoutés automatiquement quand vous validez un paiement. Vous pouvez aussi en offrir un.',
+      },
+    },
+    {
       type: 'collapsible',
       label: 'Lecture',
       admin: { initCollapsed: true },

@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { getMember } from '@/lib/member'
+import { isProductPayable, memberProductPath, memberProductPayPath, ownsProduct } from '@/lib/memberProducts'
 import { getPayloadClient, mediaUrl } from '@/lib/payload'
 import { checkoutPath, isCardPayable } from '@/lib/payments/editions'
 import { isCurrency } from '@/lib/payments/money'
@@ -43,6 +44,14 @@ export async function payBookEdition(fd: FormData) {
   // Déjà lecteur à vie : inutile de payer deux fois la version numérique
   if (edition.digitalAccess && !edition.requiresShipping && !edition.accessDays && member.bookAccess && !member.bookAccessUntil) {
     redirect('/espace-membre')
+  }
+  // Un paiement de la lecture attend déjà la validation de l'administrateur : pas de second paiement
+  if (edition.digitalAccess && !edition.requiresShipping) {
+    const waiting = await payload.count({
+      collection: 'orders',
+      where: { and: [{ member: { equals: member.id } }, { grantsBookAccess: { equals: true } }, { status: { equals: 'a-valider' } }] },
+    })
+    if (waiting.totalDocs) redirect('/espace-membre/abonnement')
   }
 
   const label = `${book.title || 'CONCEPT'} — ${edition.name}${edition.format ? ` (${edition.format})` : ''}`
@@ -89,6 +98,72 @@ export async function payBookEdition(fd: FormData) {
   } catch (err) {
     console.error('[paiement] livre', err)
     redirect(backTo('erreur'))
+  }
+  redirect(url)
+}
+
+/**
+ * Achat d'un produit payant de l'espace membre. Le prix est relu dans l'admin, côté serveur :
+ * le navigateur n'envoie que l'identifiant du produit.
+ */
+export async function payMemberProduct(fd: FormData) {
+  const id = String(fd.get('product') ?? '')
+  if (!/^\d+$/.test(id)) redirect('/espace-membre/produits')
+  const back = memberProductPayPath(Number(id))
+  const provider = getPaymentProvider()
+  const member = await getMember()
+  if (!member) redirect(`/espace-membre/connexion?suite=${encodeURIComponent(back)}`)
+
+  const payload = await getPayloadClient()
+  const product = await payload.findByID({ collection: 'member-products', id, depth: 1, disableErrors: true })
+  if (!product || !product.published) redirect('/espace-membre/produits')
+  if (await ownsProduct(member, product)) redirect(memberProductPath(product.id))
+  if (!provider || !isProductPayable(product) || !product.priceAmount || !isCurrency(product.currency)) {
+    redirect(`${back}&paiement=indisponible`)
+  }
+  // Un paiement de ce produit attend déjà la validation : inutile de payer deux fois
+  const waiting = await payload.count({
+    collection: 'orders',
+    where: { and: [{ member: { equals: member.id } }, { memberProduct: { equals: product.id } }, { status: { equals: 'a-valider' } }] },
+  })
+  if (waiting.totalDocs) redirect(back)
+
+  let url: string
+  try {
+    const order = await payload.create({
+      collection: 'orders',
+      data: {
+        reference: newOrderReference(),
+        status: 'en-attente',
+        product: 'produit-membre',
+        label: product.title,
+        amount: product.priceAmount,
+        currency: product.currency,
+        email: member.email,
+        customerName: member.name || undefined,
+        memberProduct: product.id,
+        member: member.id,
+        provider: provider.id,
+      },
+    })
+    const imageUrl = mediaUrl(product.image, 'card')
+    const session = await provider.createCheckout({
+      orderId: String(order.id),
+      reference: order.reference,
+      name: product.title,
+      description: 'Débloqué dans votre espace membre InHabit après vérification du paiement.',
+      amount: product.priceAmount,
+      currency: product.currency,
+      imageUrl: imageUrl?.startsWith('http') ? imageUrl : imageUrl ? `${siteUrl()}${imageUrl}` : null,
+      email: member.email,
+      successUrl: SUCCESS(),
+      cancelUrl: `${siteUrl()}${back}&paiement=annule`,
+    })
+    await payload.update({ collection: 'orders', id: order.id, data: { providerSessionId: session.sessionId }, depth: 0 })
+    url = session.url
+  } catch (err) {
+    console.error('[paiement] produit membre', err)
+    redirect(`${back}&paiement=erreur`)
   }
   redirect(url)
 }

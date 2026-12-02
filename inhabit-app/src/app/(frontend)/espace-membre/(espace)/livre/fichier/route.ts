@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 
   const payload = await getPayloadClient()
   const file = await payload.findByID({ collection: 'book-files', id: verified.fileId, depth: 0, disableErrors: true })
-  if (!file || !file.filesize || !canReadFile(member, file)) return deny(403, 'Accès non autorisé')
+  if (!file || !file.filesize || !(await canReadFile(member, file))) return deny(403, 'Accès non autorisé')
 
   const match = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get('range') || '')
   if (!match) return deny(416, 'Plage requise')

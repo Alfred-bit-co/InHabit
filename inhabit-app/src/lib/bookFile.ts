@@ -3,15 +3,15 @@ import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
 import { open } from 'fs/promises'
 import path from 'path'
 import type { BookFile, Member } from '@/payload-types'
-import { hasBookAccess } from './bookAccess'
+import { canReadBook } from './memberProducts'
 import { getPayloadClient } from './payload'
 import { privateBucket, s3ClientConfig, s3Enabled } from './s3'
 
 /* ───────────── Quel fichier pour ce membre ? ───────────── */
 
-/** Le livre PDF en ligne le plus récent, seulement pour un membre abonné (accès payé et en cours). */
+/** Le livre PDF en ligne le plus récent, seulement pour un membre qui peut lire le livre. */
 export async function getReadableBookFile(member: Member): Promise<BookFile | null> {
-  if (!hasBookAccess(member)) return null
+  if (!(await canReadBook(member))) return null
   const payload = await getPayloadClient()
   const { docs } = await payload.find({
     collection: 'book-files',
@@ -23,8 +23,8 @@ export async function getReadableBookFile(member: Member): Promise<BookFile | nu
   return docs[0] ?? null
 }
 
-export function canReadFile(member: Member, file: Pick<BookFile, 'kind' | 'active'>) {
-  return Boolean(file.active) && file.kind === 'complet' && hasBookAccess(member)
+export async function canReadFile(member: Member, file: Pick<BookFile, 'kind' | 'active'>) {
+  return Boolean(file.active) && file.kind === 'complet' && (await canReadBook(member))
 }
 
 /* ───────────── Jeton de lecture ───────────── */
