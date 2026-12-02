@@ -32,7 +32,13 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           const content = (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.image} alt={s.alt} loading={i === 0 ? 'eager' : 'lazy'} />
+              <img
+                src={s.image}
+                alt={s.alt}
+                loading={i === 0 ? 'eager' : 'lazy'}
+                fetchPriority={i === 0 ? 'high' : 'low'}
+                decoding="async"
+              />
               <div className="caption">
                 <strong>{s.title}</strong>
                 {s.line1 && <span>{s.line1}</span>}

@@ -1,6 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import { isExternal, ProductCard } from '@/components/ProductCard'
 import { ProductsNav } from '@/components/ProductsNav'
 import { getPayloadClient, isMedia, mediaAlt, mediaUrl } from '@/lib/payload'
 import type { AppointmentSetting, Book, Coaching, Media, ProductsPage as ProductsPageData } from '@/payload-types'
@@ -31,6 +31,8 @@ type Card = {
   price?: string | null
   priceNote?: string | null
   button?: { label: string; href: string; accent: boolean; external: boolean }
+  /** Lien de toute la carte (le livre ouvre le site de précommande). */
+  cardHref?: string
 }
 
 /**
@@ -44,6 +46,7 @@ function toCard(row: Row, i: number, book: Book, coaching: Coaching, rdv: Appoin
       case 'livre':
         return {
           title: `Livre ${book.title || 'CONCEPT'}`,
+          cardHref: book.preorderUrl?.trim() || undefined,
           description: book.pitch,
           image: isMedia(book.cover) ? book.cover : null,
           href: '/produits/livre-concept',
@@ -77,6 +80,7 @@ function toCard(row: Row, i: number, book: Book, coaching: Coaching, rdv: Appoin
     price?: string | null
     priceNote?: string | null
     href?: string
+    cardHref?: string
     buttonLabel: string
   }
 
@@ -93,6 +97,8 @@ function toCard(row: Row, i: number, book: Book, coaching: Coaching, rdv: Appoin
     button: href
       ? { label: own(row.buttonLabel) ?? base.buttonLabel, href, accent: row.buttonStyle === 'accent', external }
       : undefined,
+    // Toute la carte est cliquable : le livre ouvre le site de précommande, les autres suivent leur bouton
+    cardHref: base.cardHref ?? (href && /^(\/(?!\/)|https?:\/\/)/i.test(href) ? href : undefined),
   }
 }
 
@@ -128,44 +134,40 @@ export default async function ProductsPage() {
       </section>
 
       <section className="section-tight">
-        <div className="container grid grid-3">
+        <div className="container">
           {cards.length === 0 && <p className="muted">Aucun produit pour le moment.</p>}
-          {cards.map((c) => (
-            <div className="service" key={c.key}>
-              <span className="num">{c.label}</span>
-              {c.image && (
-                <img
-                  src={mediaUrl(c.image, 'card') ?? ''}
-                  alt={mediaAlt(c.image, c.title)}
-                  loading="lazy"
-                  style={{ borderRadius: 12, aspectRatio: '4/3', objectFit: 'cover', width: '100%' }}
-                />
-              )}
-              <h3>{c.title}</h3>
-              {c.description && <p>{c.description}</p>}
-              {(c.price || c.priceNote) && (
-                <div className="price-box">
-                  {c.price && <strong>{c.price}</strong>}
-                  {c.priceNote && <span className="muted">{c.price ? '· ' : ''}{c.priceNote}</span>}
-                </div>
-              )}
-              {c.button &&
-                (c.button.external ? (
-                  <a
-                    href={c.button.href}
-                    className={`btn ${c.button.accent ? 'btn-accent' : 'btn-beige'}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {c.button.label}
-                  </a>
-                ) : (
-                  <Link href={c.button.href} className={`btn ${c.button.accent ? 'btn-accent' : 'btn-beige'}`}>
-                    {c.button.label}
-                  </Link>
-                ))}
-            </div>
-          ))}
+          <div className="product-grid">
+            {cards.map((c) => (
+              <ProductCard
+                key={c.key}
+                href={c.cardHref}
+                cursor={isExternal(c.cardHref) ? 'Ouvrir' : 'Voir'}
+                label={c.label}
+                title={c.title}
+                description={c.description}
+                image={c.image ? { src: mediaUrl(c.image, 'card') ?? '', alt: mediaAlt(c.image, c.title) } : null}
+                price={c.price}
+                priceNote={c.priceNote}
+                actions={
+                  c.button &&
+                  (c.button.external ? (
+                    <a
+                      href={c.button.href}
+                      className={`btn btn-sm ${c.button.accent ? 'btn-accent' : 'btn-beige'}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {c.button.label}
+                    </a>
+                  ) : (
+                    <Link href={c.button.href} className={`btn btn-sm ${c.button.accent ? 'btn-accent' : 'btn-beige'}`}>
+                      {c.button.label}
+                    </Link>
+                  ))
+                }
+              />
+            ))}
+          </div>
         </div>
       </section>
     </>

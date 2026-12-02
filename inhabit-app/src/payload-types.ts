@@ -82,6 +82,7 @@ export interface Config {
     'contact-messages': ContactMessage;
     'topic-suggestions': TopicSuggestion;
     orders: Order;
+    'member-products': MemberProduct;
     members: Member;
     users: User;
     'payload-kv': PayloadKv;
@@ -105,6 +106,7 @@ export interface Config {
     'contact-messages': ContactMessagesSelect<false> | ContactMessagesSelect<true>;
     'topic-suggestions': TopicSuggestionsSelect<false> | TopicSuggestionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
+    'member-products': MemberProductsSelect<false> | MemberProductsSelect<true>;
     members: MembersSelect<false> | MembersSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -126,6 +128,7 @@ export interface Config {
     'appointment-settings': AppointmentSetting;
     'site-settings': SiteSetting;
     tokushoho: Tokushoho;
+    'member-space': MemberSpace;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
@@ -137,6 +140,7 @@ export interface Config {
     'appointment-settings': AppointmentSettingsSelect<false> | AppointmentSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     tokushoho: TokushohoSelect<false> | TokushohoSelect<true>;
+    'member-space': MemberSpaceSelect<false> | MemberSpaceSelect<true>;
   };
   locale: null;
   widgets: {
@@ -642,8 +646,8 @@ export interface TopicSuggestion {
 export interface Order {
   id: number;
   reference: string;
-  status: 'en-attente' | 'payee' | 'echouee' | 'expiree' | 'remboursee';
-  product: 'livre' | 'accompagnement';
+  status: 'en-attente' | 'a-valider' | 'payee' | 'echouee' | 'expiree' | 'remboursee';
+  product: 'livre' | 'accompagnement' | 'produit-membre';
   label: string;
   amount: number;
   currency: 'eur' | 'xof' | 'usd' | 'jpy';
@@ -653,16 +657,58 @@ export interface Order {
   grantsBookAccess?: boolean | null;
   accessDays?: number | null;
   editionId?: string | null;
+  memberProduct?: (number | null) | MemberProduct;
   member?: (number | null) | Member;
   coachingBooking?: (number | null) | CoachingBooking;
   provider?: string | null;
   providerSessionId?: string | null;
   providerPaymentId?: string | null;
   paidAt?: string | null;
+  accessGrantedAt?: string | null;
   refundedAmount?: number | null;
   refundedAt?: string | null;
   accessBefore?: string | null;
   note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-products".
+ */
+export interface MemberProduct {
+  id: number;
+  title: string;
+  access: 'payant' | 'gratuit';
+  kind: 'lecture' | 'contenu' | 'lien';
+  summary?: string | null;
+  image?: (number | null) | Media;
+  priceAmount?: number | null;
+  currency?: ('eur' | 'xof' | 'usd' | 'jpy') | null;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Une page du site (ex. /publications) ou une adresse complète https://…
+   */
+  url?: string | null;
+  published?: boolean | null;
+  /**
+   * Les plus petits nombres en premier.
+   */
+  order?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -682,6 +728,10 @@ export interface Member {
    * Vide = accès à vie. Rempli automatiquement pour un abonnement à durée limitée.
    */
   bookAccessUntil?: string | null;
+  /**
+   * Ajoutés automatiquement quand vous validez un paiement. Vous pouvez aussi en offrir un.
+   */
+  unlockedProducts?: (number | MemberProduct)[] | null;
   readingChapter?: (number | null) | BookChapter;
   readingPosition?: number | null;
   pdfPage?: number | null;
@@ -821,6 +871,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'orders';
         value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'member-products';
+        value: number | MemberProduct;
       } | null)
     | ({
         relationTo: 'members';
@@ -1170,16 +1224,37 @@ export interface OrdersSelect<T extends boolean = true> {
   grantsBookAccess?: T;
   accessDays?: T;
   editionId?: T;
+  memberProduct?: T;
   member?: T;
   coachingBooking?: T;
   provider?: T;
   providerSessionId?: T;
   providerPaymentId?: T;
   paidAt?: T;
+  accessGrantedAt?: T;
   refundedAmount?: T;
   refundedAt?: T;
   accessBefore?: T;
   note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-products_select".
+ */
+export interface MemberProductsSelect<T extends boolean = true> {
+  title?: T;
+  access?: T;
+  kind?: T;
+  summary?: T;
+  image?: T;
+  priceAmount?: T;
+  currency?: T;
+  content?: T;
+  url?: T;
+  published?: T;
+  order?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1192,6 +1267,7 @@ export interface MembersSelect<T extends boolean = true> {
   googleId?: T;
   bookAccess?: T;
   bookAccessUntil?: T;
+  unlockedProducts?: T;
   readingChapter?: T;
   readingPosition?: T;
   pdfPage?: T;
@@ -1475,6 +1551,14 @@ export interface Book {
   subtitle?: string | null;
   cover?: (number | null) | Media;
   pitch?: string | null;
+  /**
+   * Un clic sur le livre (page Produits, accueil, éditions papier) ouvre ce site. Laissez vide pour rester sur la page du livre.
+   */
+  preorderUrl?: string | null;
+  /**
+   * 100 = taille normale. Exemple : 80 pour le réduire, 120 pour l’agrandir (entre 50 et 150).
+   */
+  cover3dSize?: number | null;
   presentation?: {
     root: {
       type: string;
@@ -1534,6 +1618,9 @@ export interface Book {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Ajoutez autant de pages que vous voulez. Les 3 premières sont affichées ; les suivantes s’ouvrent en agrandissant une image (une pastille « +N » indique combien il en reste).
+   */
   excerpts?:
     | {
         image: number | Media;
@@ -1703,6 +1790,23 @@ export interface Tokushoho {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-space".
+ */
+export interface MemberSpace {
+  id: number;
+  /**
+   * Décoché : l’accès s’ouvre dès que le paiement est confirmé, sans validation. Ne concerne pas l’accompagnement (déjà confirmé par vous avant le paiement).
+   */
+  manualValidation?: boolean | null;
+  /**
+   * Affiché dans le message : « … validé par l’administrateur sous 2 à 3 jours maximum ».
+   */
+  validationDelay?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home_select".
  */
 export interface HomeSelect<T extends boolean = true> {
@@ -1839,6 +1943,8 @@ export interface BookSelect<T extends boolean = true> {
   subtitle?: T;
   cover?: T;
   pitch?: T;
+  preorderUrl?: T;
+  cover3dSize?: T;
   presentation?: T;
   contents?: T;
   editions?:
@@ -1987,6 +2093,17 @@ export interface TokushohoSelect<T extends boolean = true> {
   returnsOther?: T;
   requirements?: T;
   supportHours?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-space_select".
+ */
+export interface MemberSpaceSelect<T extends boolean = true> {
+  manualValidation?: T;
+  validationDelay?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -75,10 +75,20 @@ export function Motion() {
       cx = -100,
       cy = -100,
       id = 0
+    // La boucle d'animation ne tourne que pendant que le curseur rattrape la souris
+    // (avant : 60 fois par seconde en permanence, même souris immobile)
+    const loop = () => {
+      cx += (x - cx) * 0.2
+      cy += (y - cy) * 0.2
+      el.style.transform = `translate3d(${cx}px, ${cy}px, 0)`
+      if (Math.abs(x - cx) > 0.1 || Math.abs(y - cy) > 0.1) id = requestAnimationFrame(loop)
+      else id = 0
+    }
     const move = (e: MouseEvent) => {
       x = e.clientX
       y = e.clientY
       el.classList.remove('hide')
+      if (!id) id = requestAnimationFrame(loop)
     }
     const over = (e: MouseEvent) => {
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-cursor]')
@@ -90,14 +100,7 @@ export function Motion() {
       }
     }
     const leave = () => el.classList.add('hide')
-    const loop = () => {
-      cx += (x - cx) * 0.2
-      cy += (y - cy) * 0.2
-      el.style.transform = `translate3d(${cx}px, ${cy}px, 0)`
-      id = requestAnimationFrame(loop)
-    }
-    id = requestAnimationFrame(loop)
-    window.addEventListener('mousemove', move)
+    window.addEventListener('mousemove', move, { passive: true })
     document.addEventListener('mouseover', over)
     document.documentElement.addEventListener('mouseleave', leave)
     return () => {

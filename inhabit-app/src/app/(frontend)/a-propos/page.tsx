@@ -110,13 +110,27 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
             <span className="eyebrow">Références & partenaires</span>
             <div className="partners" style={{ marginTop: 16 }}>
               {about.partners.map((p) => {
-                const inner = isMedia(p.logo) ? <img src={mediaUrl(p.logo, 'thumb') ?? ''} alt={p.name} /> : p.name
+                // Pastille ronde (logo, ou initiales sans logo) et nom dessous
+                const inner = (
+                  <>
+                    <span className="partner-disc">
+                      {isMedia(p.logo) ? (
+                        <img src={mediaUrl(p.logo, 'thumb') ?? ''} alt="" loading="lazy" decoding="async" />
+                      ) : (
+                        <span aria-hidden="true">{initialsOf(p.name)}</span>
+                      )}
+                    </span>
+                    <span className="partner-name">{p.name}</span>
+                  </>
+                )
                 return p.url ? (
-                  <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer">
+                  <a key={p.id} href={p.url} className="partner" target="_blank" rel="noopener noreferrer">
                     {inner}
                   </a>
                 ) : (
-                  <div key={p.id}>{inner}</div>
+                  <div key={p.id} className="partner">
+                    {inner}
+                  </div>
                 )
               })}
             </div>
@@ -167,3 +181,12 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
     </>
   )
 }
+
+/** Deux initiales pour un partenaire sans logo (« Studio Nord » → « SN »). */
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('')
