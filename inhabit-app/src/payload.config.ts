@@ -13,6 +13,7 @@ import { BookChapters } from './collections/BookChapters'
 import { BookFiles } from './collections/BookFiles'
 import { Events } from './collections/Events'
 import { Members } from './collections/Members'
+import { MemberProducts, MemberSpace } from './collections/MemberProducts'
 import { Orders } from './collections/Orders'
 import { migrations } from './migrations'
 import { Media } from './collections/Media'
@@ -131,6 +132,8 @@ export default buildConfig({
     theme: 'light',
     avatar: { Component: '/components/admin/Graphics#Avatar' },
     components: {
+      // Loupe de recherche des réglages, en haut du menu
+      beforeNavLinks: ['/components/admin/AdminSearch#AdminSearch'],
       graphics: {
         Logo: '/components/admin/Graphics#Logo',
         Icon: '/components/admin/Graphics#Icon',
@@ -171,10 +174,11 @@ export default buildConfig({
     ContactMessages,
     TopicSuggestions,
     Orders,
+    MemberProducts,
     Members,
     Users,
   ],
-  globals: [HomePage, YoutubePage, AboutPage, ProductsPage, Book, Coaching, AppointmentSettings, SiteSettings, Tokushoho],
+  globals: [HomePage, YoutubePage, AboutPage, ProductsPage, Book, Coaching, AppointmentSettings, SiteSettings, Tokushoho, MemberSpace],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },

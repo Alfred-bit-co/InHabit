@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { AdminSearchClient, type SearchEntry } from './AdminSearchClient'
 
 export type Req = {
   key: string
@@ -25,6 +26,8 @@ export type Req = {
 }
 
 export type DashData = {
+  /** Index de la loupe de recherche (rubriques et réglages). */
+  search: SearchEntry[]
   firstName: string
   fullName: string
   role: string
@@ -273,6 +276,25 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 
 export function DashboardClient({ data }: { data: DashData }) {
   const router = useRouter()
+  // Loupe de recherche du bandeau : bouton, ou Ctrl+K (⌘K)
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen(true)
+      } else if (e.key === 'Escape') setSearchOpen(false)
+    }
+    const onClick = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('.ih-find-wrap')) setSearchOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onClick)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onClick)
+    }
+  }, [])
   const { kpi, requests, content } = data
 
   const [tab, setTab] = useState<'all' | 'pending' | 'rdv'>('all')
@@ -351,6 +373,26 @@ export function DashboardClient({ data }: { data: DashData }) {
         </nav>
 
         <div className="ih-tools">
+          <div className="ih-find-wrap">
+            <button
+              type="button"
+              className="ih-icon-btn"
+              title="Rechercher un réglage (Ctrl+K)"
+              aria-label="Rechercher un réglage"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen((o) => !o)}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+            </button>
+            {searchOpen && (
+              <div className="ih-find-pop">
+                <AdminSearchClient entries={data.search} autoFocus />
+              </div>
+            )}
+          </div>
           <a href="/" target="_blank" rel="noreferrer" className="ih-icon-btn" title="Voir le site" aria-label="Voir le site">
             <Icon name="globe" />
           </a>

@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import type { Member } from '@/payload-types'
-import { hasBookAccess } from './bookAccess'
+import { canReadBook } from './memberProducts'
 import { getPayloadClient } from './payload'
 
 export type ChapterItem = {
@@ -13,7 +13,7 @@ export type ChapterItem = {
 
 /**
  * Sommaire du livre (titres uniquement, jamais le texte) avec, pour chaque chapitre,
- * l'indication « lisible par ce membre » (abonné uniquement).
+ * l'indication « lisible par ce membre » (accès payé, ou livre offert à tous).
  */
 export const getChapterList = cache(async (member: Pick<Member, 'bookAccess' | 'bookAccessUntil'> | null): Promise<ChapterItem[]> => {
   const payload = await getPayloadClient()
@@ -26,7 +26,7 @@ export const getChapterList = cache(async (member: Pick<Member, 'bookAccess' | '
     depth: 0,
     select: { number: true, title: true, part: true },
   })
-  const full = hasBookAccess(member)
+  const full = await canReadBook(member)
   return docs.map((c) => ({
     id: c.id,
     number: c.number,

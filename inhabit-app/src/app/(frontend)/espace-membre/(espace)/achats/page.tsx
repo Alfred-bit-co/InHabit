@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import { IconBag } from '@/components/member/icons'
 import { formatShortDate } from '@/lib/dates'
-import { requireSubscriber } from '@/lib/member'
+import { requireMember } from '@/lib/member'
 import { getPayloadClient } from '@/lib/payload'
 import { formatMoney } from '@/lib/payments/money'
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   payee: { label: 'Payée', cls: 'ok' },
+  'a-valider': { label: 'Payée — en cours de validation', cls: 'wait' },
   'en-attente': { label: 'En attente', cls: 'wait' },
   echouee: { label: 'Échouée', cls: 'ko' },
   expiree: { label: 'Abandonnée', cls: 'ko' },
@@ -17,7 +18,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 const pendingSince = () => new Date(Date.now() - 86_400_000).toISOString()
 
 export default async function PurchasesPage() {
-  const member = await requireSubscriber('/espace-membre/achats')
+  const member = await requireMember('/espace-membre/achats')
   const payload = await getPayloadClient()
   // Uniquement les commandes passées avec ce compte
   const { docs: orders } = await payload.find({
@@ -27,7 +28,7 @@ export default async function PurchasesPage() {
         { member: { equals: member.id } },
         {
           or: [
-            { status: { in: ['payee', 'remboursee'] } },
+            { status: { in: ['payee', 'a-valider', 'remboursee'] } },
             { and: [{ status: { equals: 'en-attente' } }, { createdAt: { greater_than: pendingSince() } }] },
           ],
         },

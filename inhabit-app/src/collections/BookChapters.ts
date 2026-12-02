@@ -1,17 +1,19 @@
 import type { Access, CollectionConfig, Where } from 'payload'
 import { isAdmin, isAdminUser, isMemberUser } from '../access'
 import { type AccessFields, hasBookAccess } from '../lib/bookAccess'
+import { isBookFree } from '../lib/bookFree'
 
 /**
  * Qui peut lire un chapitre :
  * - administrateur : tout ;
- * - membre abonné (accès payé et en cours) : les chapitres publiés ;
+ * - membre abonné (accès payé et en cours), ou tout membre si le livre est offert : les chapitres publiés ;
  * - personne d'autre : ni les visiteurs, ni les inscrits qui n'ont pas payé.
  */
-const readChapters: Access = ({ req }) => {
+const readChapters: Access = async ({ req }) => {
   if (isAdminUser(req.user)) return true
   const published: Where = { published: { equals: true } }
-  if (isMemberUser(req.user) && hasBookAccess(req.user as AccessFields)) return published
+  if (!isMemberUser(req.user)) return false
+  if (hasBookAccess(req.user as AccessFields) || (await isBookFree(req.payload))) return published
   return false
 }
 

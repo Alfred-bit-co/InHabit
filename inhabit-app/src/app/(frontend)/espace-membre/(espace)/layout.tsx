@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { PendingValidation } from '@/components/member/MemberCatalog'
 import { SideNav } from '@/components/member/SideNav'
-import { firstName, requireSubscriber } from '@/lib/member'
+import { firstName, requireMember } from '@/lib/member'
 
 export const metadata: Metadata = { title: 'Espace membre', robots: { index: false } }
 
@@ -13,8 +14,12 @@ const initials = (name: string) =>
     .map((p) => p[0]?.toUpperCase())
     .join('')
 
+/**
+ * Espace membre : ouvert à tout membre connecté. Il voit tous les produits, gratuits et payants
+ * (cadenas) ; les pages de lecture du livre vérifient en plus l'accès (requireSubscriber).
+ */
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
-  const member = await requireSubscriber()
+  const member = await requireMember()
   const name = member.name || firstName(member)
 
   return (
@@ -40,7 +45,10 @@ export default async function MemberLayout({ children }: { children: React.React
               </span>
             </Link>
           </aside>
-          <div className="member-main">{children}</div>
+          <div className="member-main">
+            <PendingValidation member={member} />
+            {children}
+          </div>
         </div>
       </div>
     </section>

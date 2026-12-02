@@ -6,9 +6,9 @@ import { payBookEdition } from '@/app/(frontend)/paiement/actions'
 import { AuthShell } from '@/components/member/AuthShell'
 import { PayButton } from '@/components/payments/PayButton'
 import { PayNotice } from '@/components/payments/PayNotice'
-import { hasBookAccess } from '@/lib/bookAccess'
 import { formatShortDate } from '@/lib/dates'
 import { firstName, requireMember } from '@/lib/member'
+import { canReadBook, getPendingValidation } from '@/lib/memberProducts'
 import { getPayloadClient } from '@/lib/payload'
 import { formatMoney } from '@/lib/payments/money'
 import { paymentsEnabled } from '@/lib/payments/provider'
@@ -20,16 +20,16 @@ export const dynamic = 'force-dynamic'
 const recentSince = () => new Date(Date.now() - 3_600_000).toISOString()
 
 /**
- * Seule page de l'espace membre ouverte à un compte SANS abonnement actif.
- * Le compte (email ou Google) existe, mais rien n'est lisible avant un paiement confirmé.
+ * Page de paiement de la lecture en ligne : un membre qui touche le livre (cadenas) arrive ici.
+ * Rien n'est lisible avant un paiement confirmé (et validé par l'administrateur si le réglage le demande).
  */
 export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ paiement?: string }> }) {
   const member = await requireMember('/espace-membre/abonnement')
-  if (hasBookAccess(member)) redirect('/espace-membre')
+  if (await canReadBook(member)) redirect('/espace-membre')
 
   const { paiement } = await searchParams
   const payload = await getPayloadClient()
-  const [book, pending] = await Promise.all([
+  const [book, pending, validation] = await Promise.all([
     payload.findGlobal({ slug: 'book', depth: 0 }),
     payload.count({
       collection: 'orders',
@@ -42,7 +42,9 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
         ],
       },
     }),
+    getPendingValidation(member),
   ])
+  const toValidate = validation.orders.length > 0
 
   const cardPayments = paymentsEnabled()
   const offers = (book.editions ?? []).filter(
@@ -59,12 +61,19 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
       <p className="muted">
         {expired
           ? `Votre accès a pris fin le ${formatShortDate(member.bookAccessUntil)}. Renouvelez-le pour retrouver votre lecture, vos marque-pages et votre progression.`
-          : `Votre compte est créé. L’espace membre et la lecture de ${book.title || 'CONCEPT'} s’ouvrent dès que votre paiement est confirmé.`}
+          : `La lecture en ligne de ${book.title || 'CONCEPT'} est payante. Elle s’ouvre dans votre espace membre dès que votre paiement est validé.`}
       </p>
 
       <PayNotice status={paiement} />
 
-      {pending.totalDocs > 0 && (
+      {toValidate && (
+        <p className="form-status ok" role="status">
+          Paiement reçu : il doit être vérifié et validé par l’administrateur. Comptez{' '}
+          <strong>{validation.delay} maximum</strong> ; vous recevrez un email dès que la lecture sera ouverte.
+        </p>
+      )}
+
+      {pending.totalDocs > 0 && !toValidate && (
         <p className="form-status ok" role="status">
           Vous venez de payer ? La confirmation peut prendre quelques instants.{' '}
           <Link href="/espace-membre/abonnement" style={{ textDecoration: 'underline' }}>
@@ -73,7 +82,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
         </p>
       )}
 
-      {cardPayments && offers.length > 0 ? (
+      {toValidate ? null : cardPayments && offers.length > 0 ? (
         <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
           {offers.map((ed) => (
             <form key={ed.id} action={payBookEdition} className="pay-box">
@@ -106,8 +115,8 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
       )}
 
       <div className="auth-actions" style={{ marginTop: 20 }}>
-        <Link href="/produits/livre-concept" className="link-arrow">
-          Découvrir le livre
+        <Link href="/espace-membre" className="link-arrow">
+          Mon espace membre
         </Link>
         <form action={logoutMember}>
           <button type="submit" className="back-link" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit' }}>

@@ -1657,3 +1657,77 @@
     place-items: start center;
   }
 }
+
+/* ───────────── Produits de l'espace membre (gratuits / payants avec cadenas) ───────────── */
+.member-products-section {
+  margin: clamp(28px, 4vw, 44px) 0;
+}
+.member-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.member-section-head h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+}
+.member-catalog {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+@media (min-width: 980px) {
+  .member-catalog {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+.member-catalog .product-card-media {
+  aspect-ratio: 4 / 3;
+}
+.member-catalog .is-verrouille .product-card-media img {
+  filter: grayscale(0.55) brightness(0.92);
+}
+.member-catalog .is-verrouille .product-card-badge {
+  background: #1f1a15;
+  color: #faf6f0;
+}
+.member-catalog .is-validation .product-card-badge {
+  background: var(--accent);
+  color: #fff;
+}
+.member-catalog .product-card-badge svg {
+  width: 13px;
+  height: 13px;
+}
+.member-catalog .product-card-actions .btn {
+  pointer-events: none;
+}
+.member-catalog .product-card-actions .btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* « Paiement reçu — en cours de vérification » */
+.member-notice {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.member-notice-icon {
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+.member-notice p {
+  margin: 6px 0 8px;
+  color: var(--ink-2);
+}
+.member-notice ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.92rem;
+}

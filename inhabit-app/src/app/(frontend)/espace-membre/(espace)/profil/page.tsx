@@ -1,9 +1,9 @@
 import { PasswordForm, ProfileForm } from '@/components/member/AuthForms'
 import { formatShortDate } from '@/lib/dates'
-import { requireSubscriber } from '@/lib/member'
+import { requireMember } from '@/lib/member'
 
 export default async function ProfilePage() {
-  const member = await requireSubscriber('/espace-membre/profil')
+  const member = await requireMember('/espace-membre/profil')
   return (
     <div className="member-page">
       <header className="member-head">

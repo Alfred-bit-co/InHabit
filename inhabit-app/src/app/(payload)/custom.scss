@@ -1624,3 +1624,175 @@ a.ih-card:hover {
   width: auto !important;
   height: auto !important;
 }
+
+/* ───────────── Loupe de recherche (en haut du menu) ───────────── */
+.ih-find {
+  position: relative;
+  margin: 4px 0 18px;
+}
+.ih-find .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ih-find-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 14px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--ih-paper);
+  box-shadow: 0 0 0 1px var(--ih-line-strong);
+  color: var(--ih-muted);
+  transition: box-shadow 0.2s ease;
+}
+.ih-find-field:focus-within {
+  box-shadow: 0 0 0 2px var(--ih-accent);
+  color: var(--ih-accent);
+}
+.ih-find-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--ih-ink);
+}
+.ih-find-field input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.ih-find-field kbd {
+  font: inherit;
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--ih-sand);
+  color: var(--ih-muted);
+  white-space: nowrap;
+}
+.ih-find-results {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max(100%, 340px);
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--ih-paper);
+  box-shadow:
+    0 0 0 1px var(--ih-line),
+    0 24px 50px -20px rgba(31, 26, 21, 0.35);
+}
+.ih-find-results li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.ih-find-results li[aria-selected='true'] {
+  background: var(--ih-accent-soft);
+}
+.ih-find-results strong {
+  font-size: 0.92rem;
+  color: var(--ih-ink);
+}
+.ih-find-kind {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ih-accent);
+}
+.ih-find-where {
+  font-size: 0.8rem;
+  color: var(--ih-muted);
+}
+.ih-find-results .ih-find-empty {
+  cursor: default;
+  color: var(--ih-muted);
+  font-size: 0.9rem;
+}
+
+/* ───────────── Bouton « Valider le paiement » (commande à valider) ───────────── */
+.ih-validate {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+  background: var(--ih-accent-soft);
+  box-shadow: 0 0 0 1px rgba(164, 84, 40, 0.25);
+}
+.ih-validate p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ih-ink-2);
+}
+.ih-validate-btn {
+  justify-self: start;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--ih-accent);
+  cursor: pointer;
+}
+.ih-validate-btn:hover:not(:disabled) {
+  background: var(--ih-accent-2);
+}
+.ih-validate-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Loupe du bandeau du tableau de bord : fenêtre de recherche sous le bouton */
+.ih-find-wrap {
+  position: relative;
+}
+.ih-find-pop {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(420px, 86vw);
+  padding: 10px;
+  border-radius: 22px;
+  background: var(--ih-paper);
+  box-shadow:
+    0 0 0 1px var(--ih-line),
+    0 24px 50px -20px rgba(31, 26, 21, 0.35);
+}
+.ih-find-pop .ih-find {
+  margin: 0;
+}
+.ih-find-pop .ih-find-results {
+  position: static;
+  width: 100%;
+  margin-top: 8px;
+  box-shadow: none;
+  padding: 0;
+}
+/* Le champ de la loupe n'hérite pas du cadre des champs de l'admin (un seul contour, celui de la pastille) */
+.ih-find .ih-find-field input[type='search'] {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  outline: 0;
+}
