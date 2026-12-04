@@ -5,7 +5,9 @@ import { login, logout } from '@payloadcms/next/auth'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { FormState } from '@/app/(frontend)/actions'
+import { grantAdminReaderAccess } from '@/lib/adminReader'
 import { getMember, getSubscriber, safeNext } from '@/lib/member'
+import { startMemberSession } from '@/lib/memberSession'
 import { getPayloadClient } from '@/lib/payload'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -88,8 +90,15 @@ export async function resetPasswordMember(_: FormState, fd: FormData): Promise<F
   try {
     const payload = await getPayloadClient()
     const result = await payload.resetPassword({ collection: 'members', data: { token, password }, overrideAccess: true })
-    const email = (result.user as { email?: string } | undefined)?.email
-    if (email) await login({ collection: 'members', config, email, password })
+    const user = result.user as { id?: number; email?: string } | undefined
+    const email = user?.email
+    // Administrateur : le lien reçu par email prouve que l'adresse est la sienne.
+    // L'accès au livre s'ouvre et toutes les autres sessions du compte sont fermées.
+    if (user?.id && email && (await grantAdminReaderAccess(payload, user.id, email))) {
+      await startMemberSession(payload, user.id, { resetSessions: true })
+    } else if (email) {
+      await login({ collection: 'members', config, email, password })
+    }
   } catch {
     return fail('Ce lien a expiré ou a déjà servi. Refaites une demande de nouveau mot de passe.')
   }
