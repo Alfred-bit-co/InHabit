@@ -107,7 +107,7 @@ export async function submitCoaching(_: FormState, fd: FormData): Promise<FormSt
   if (!data.name) errors.name = 'Indiquez votre nom.'
   if (!EMAIL_RE.test(data.email)) errors.email = 'Email invalide.'
   if (!data.month) errors.month = 'Choisissez un mois.'
-  if (data.motivation.length < 20) errors.motivation = 'Présentez vos objectifs en quelques lignes.'
+    if (data.motivation.length < 20) errors.motivation = 'Présentez vos objectifs en quelques lignes (20 caractères minimum).' 
   if (Object.keys(errors).length) return fail(errors)
 
   try {
@@ -164,7 +164,7 @@ export async function submitAppointment(_: FormState, fd: FormData): Promise<For
   if (!data.name) errors.name = 'Indiquez votre nom.'
   if (!EMAIL_RE.test(data.email)) errors.email = 'Email invalide.'
   if (!data.date || !data.slot) errors.slot = 'Choisissez une date et un créneau.'
-  if (data.description.length < 20) errors.description = 'Présentez votre projet en quelques lignes.'
+  if (data.description.length < 20) errors.description = 'Présentez votre projet en quelques lignes (20 caractères minimum).'
   if (Object.keys(errors).length) return fail(errors)
 
   try {
