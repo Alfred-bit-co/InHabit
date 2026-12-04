@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { grantAdminReaderAccess } from '@/lib/adminReader'
 import { decodeFlow, fetchGoogleProfile, GOOGLE_COOKIE, googleEnabled, sameValue } from '@/lib/google'
 import { safeNext } from '@/lib/member'
 import { startMemberSession } from '@/lib/memberSession'
@@ -15,6 +16,7 @@ const randomPassword = () => randomBytes(32).toString('base64url')
  * Retour de Google. Trouve ou crée le compte membre, puis ouvre la session.
  * Le compte n'a AUCUN accès au livre tant que l'abonnement n'est pas payé :
  * il arrive sur la page d'abonnement (l'espace membre le renvoie là).
+ * Seule exception : l'email d'un compte administrateur (voir lib/adminReader).
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
@@ -73,6 +75,9 @@ export async function GET(request: Request) {
         memberId = created.id
       }
     }
+
+    // Administrateur : Google a vérifié l'email, l'accès au livre s'ouvre sans paiement
+    if (await grantAdminReaderAccess(payload, memberId, profile.email)) resetSessions = true
 
     await startMemberSession(payload, memberId, { resetSessions })
     const res = NextResponse.redirect(`${siteUrl()}${safeNext(flow.next)}`)

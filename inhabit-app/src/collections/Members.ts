@@ -17,7 +17,7 @@ export const Members: CollectionConfig = {
       Description: {
         path: '/components/admin/Description#Description',
         clientProps: {
-          text: 'Les lecteurs inscrits sur le site (email ou Google). L’espace membre ne s’ouvre qu’avec un accès actif : automatiquement après paiement, ou à la main ici (cadeau, presse…).',
+          text: 'Les lecteurs inscrits sur le site (email ou Google). L’espace membre ne s’ouvre qu’avec un accès actif : automatiquement après paiement, ou à la main ici (cadeau, presse…). Un compte membre au même email qu’un compte administrateur reçoit l’accès à vie automatiquement, après une connexion Google ou un « Mot de passe oublié » (preuve que l’email est bien le sien).',
         },
       },
     },
