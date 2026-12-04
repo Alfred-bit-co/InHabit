@@ -121,6 +121,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
               {editions.map((ed) => {
                 const buy = cardPayments && isCardPayable(ed) && ed.id ? checkoutPath(ed.id) : null
                 const soon = ed.available === false
+                const cardSoon = !soon && !cardPayments && isCardPayable(ed)
                 // Édition numérique payable : la carte mène à la commande (compte, paiement, espace membre).
                 // Édition papier : la carte mène au site de précommande.
                 const paper = !ed.digitalAccess
@@ -150,6 +151,9 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
                             <Link href={buy} className="btn btn-accent btn-sm" aria-label={`Commander ${ed.name} et payer par carte`}>
                               <CardIcon /> {ed.digitalAccess ? 'Acheter et lire en ligne' : 'Payer par carte'}
                             </Link>
+                          )}
+                          {cardSoon && (
+                            <span className="tag tag-info">Paiement par carte bientôt disponible</span>
                           )}
                           {paper && preorder && (
                             <a href={preorder} className="btn btn-accent btn-sm" target="_blank" rel="noopener noreferrer">
