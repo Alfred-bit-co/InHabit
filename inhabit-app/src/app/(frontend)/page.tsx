@@ -16,12 +16,13 @@ import { fetchChannelVideos, fromCollection, type YtVideo } from '@/lib/youtube'
 
 export default async function HomePage() {
   const payload = await getPayloadClient()
-  const [settings, home, book, coaching, rdv, news, projects, events, featuredVideo, latestSaved] = await Promise.all([
+  const [settings, home, book, coaching, rdv, productsPage, news, projects, events, featuredVideo, latestSaved] = await Promise.all([
     getSettings(),
     payload.findGlobal({ slug: 'home', depth: 1 }),
     payload.findGlobal({ slug: 'book', depth: 1 }),
     payload.findGlobal({ slug: 'coaching', depth: 0 }),
     payload.findGlobal({ slug: 'appointment-settings', depth: 0 }),
+    payload.findGlobal({ slug: 'products-page', depth: 1 }),
     payload.find({ collection: 'news', where: { published: { equals: true } }, sort: '-date', limit: 5 }),
     payload.find({ collection: 'projects', where: { published: { equals: true } }, sort: 'order', limit: 6 }),
     payload.find({
@@ -33,6 +34,13 @@ export default async function HomePage() {
     payload.find({ collection: 'videos', where: { featured: { equals: true } }, sort: '-publishedAt', limit: 1 }),
     payload.find({ collection: 'videos', sort: '-publishedAt', limit: 1 }),
   ])
+
+  // Images des trois cartes « Produits & services » : celles choisies dans l'admin (Page Produits),
+  // sinon aucune (la carte garde alors son fond uni).
+  const productImage = (kind: 'livre' | 'accompagnement' | 'rendez-vous', title: string) => {
+    const row = (productsPage.products ?? []).find((p) => p.kind === kind)
+    return row && isMedia(row.image) ? { src: mediaUrl(row.image, 'card') ?? '', alt: mediaAlt(row.image, title) } : null
+  }
 
   // Vidéo mise en avant : choix manuel > dernière vidéo de la chaîne > dernière vidéo enregistrée
   let video: YtVideo | undefined = featuredVideo.docs[0] && fromCollection(featuredVideo.docs[0])
@@ -359,7 +367,7 @@ export default async function HomePage() {
                 label="01 — Publication"
                 title={`Livre ${book.title || 'CONCEPT'}`}
                 description={book.pitch || 'Apprendre à concevoir un concept architectural, avec plus de 120 architectes à travers le monde.'}
-                image={bookCovers[0] ? { src: bookCovers[0].src, alt: bookCovers[0].alt } : null}
+                image={productImage('livre', 'Livre CONCEPT') ?? (bookCovers[0] ? { src: bookCovers[0].src, alt: bookCovers[0].alt } : null)}
                 actions={
                   <Link href="/produits/livre-concept" className="btn btn-beige btn-sm">
                     Découvrir le livre
@@ -372,6 +380,7 @@ export default async function HomePage() {
                 href="/produits/accompagnement"
                 label="02 — Accompagnement"
                 title={coaching.title || 'Accompagnement CONCEPT'}
+                image={productImage('accompagnement', coaching.title || 'Accompagnement CONCEPT')}
                 description={coaching.intro}
                 price={coaching.price}
                 priceNote={`${coaching.durationWeeks ?? 4} semaines · places limitées`}
@@ -387,6 +396,7 @@ export default async function HomePage() {
                 href="/produits/rendez-vous"
                 label="03 — Gratuit"
                 title={rdv.title || 'Rendez-vous architectural'}
+                image={productImage('rendez-vous', rdv.title || 'Rendez-vous architectural')}
                 description={rdv.intro}
                 price="Gratuit"
                 priceNote={`${rdv.durationMinutes ?? 30} min`}
