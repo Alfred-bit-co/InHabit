@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { BookCover3D, type BookCover } from '@/components/BookCover3D'
 import { HeroCarousel, type HeroSlide } from '@/components/HeroCarousel'
+import { Countdown } from '@/components/Countdown'
 import { ProductCard } from '@/components/ProductCard'
 import { CountUp } from '@/components/motion/CountUp'
 import { SplitText } from '@/components/motion/SplitText'
@@ -11,12 +12,14 @@ import { YouTubeEmbed } from '@/components/YouTubeEmbed'
 import { countryName } from '@/lib/africa'
 import { EVENT_TYPES, NEWS_TYPES } from '@/lib/constants'
 import { formatShortDate } from '@/lib/dates'
+import { formatMoney } from '@/lib/payments/money'
 import { getPayloadClient, getSettings, isMedia, mediaAlt, mediaUrl } from '@/lib/payload'
+import { computePreorder } from '@/lib/preorder'
 import { fetchChannelVideos, fromCollection, type YtVideo } from '@/lib/youtube'
 
 export default async function HomePage() {
   const payload = await getPayloadClient()
-  const [settings, home, book, coaching, rdv, productsPage, news, projects, events, featuredVideo, latestSaved] = await Promise.all([
+  const [settings, home, book, coaching, rdv, productsPage, news, projects, events, featuredVideo, latestSaved, campaign] = await Promise.all([
     getSettings(),
     payload.findGlobal({ slug: 'home', depth: 1 }),
     payload.findGlobal({ slug: 'book', depth: 1 }),
@@ -33,7 +36,9 @@ export default async function HomePage() {
     }),
     payload.find({ collection: 'videos', where: { featured: { equals: true } }, sort: '-publishedAt', limit: 1 }),
     payload.find({ collection: 'videos', sort: '-publishedAt', limit: 1 }),
+    payload.findGlobal({ slug: 'preorder-campaign', depth: 0 }),
   ])
+  const offer = computePreorder(campaign)
 
   // Images des trois cartes « Produits & services » : celles choisies dans l'admin (Page Produits),
   // sinon aucune (la carte garde alors son fond uni).
@@ -134,19 +139,46 @@ export default async function HomePage() {
         <div className="container">
           <div className="hero-grid">
             <div>
-              <h1 className="hero-title" aria-label={`${title} ${subtitle} ${accent}.`}>
-                <span className="big">
-                  <SplitText text={title} />
-                </span>
-                <span className="small">
-                  <SplitText text={`${subtitle} `} base={0.35} />
-                  <SplitText text={`${accent}.`} base={0.7} className="accent" />
-                </span>
-              </h1>
+              {offer.live && offer.endsAt ? (
+                <>
+                  {/* Le titre reste dans la page pour les moteurs de recherche et les lecteurs d'écran */}
+                  <h1 className="sr-only">{`${title} ${subtitle} ${accent}.`}</h1>
+                  <div className="promo fade-up">
+                    <span className="eyebrow">{campaign.eyebrow || 'Précommande · Livre CONCEPT'}</span>
+                    <p className="promo-title">
+                      <span className="promo-pct">−{offer.percent} %</span>
+                      <span className="promo-text">
+                        sur le livre {book.title || 'CONCEPT'}
+                      </span>
+                    </p>
+                    <p className="promo-price">
+                      <s>{formatMoney(offer.regular, offer.currency)}</s>
+                      <strong>{formatMoney(offer.sale, offer.currency)}</strong>
+                    </p>
+                    <Countdown endsAt={offer.endsAt} serverNow={new Date().toISOString()} />
+                  </div>
+                </>
+              ) : (
+                <h1 className="hero-title" aria-label={`${title} ${subtitle} ${accent}.`}>
+                  <span className="big">
+                    <SplitText text={title} />
+                  </span>
+                  <span className="small">
+                    <SplitText text={`${subtitle} `} base={0.35} />
+                    <SplitText text={`${accent}.`} base={0.7} className="accent" />
+                  </span>
+                </h1>
+              )}
               <div className="hero-sub fade-up d3">
-                <Link href="#decouvrir" className="btn btn-dark">
-                  {home.heroCta || 'Commencer la visite'} <span className="arrow">↓</span>
-                </Link>
+                {offer.live ? (
+                  <Link href="/precommande" className="btn btn-accent">
+                    {campaign.buttonLabel || `Avoir CONCEPT à −${offer.percent} %`} <span className="arrow">→</span>
+                  </Link>
+                ) : (
+                  <Link href="#decouvrir" className="btn btn-dark">
+                    {home.heroCta || 'Commencer la visite'} <span className="arrow">↓</span>
+                  </Link>
+                )}
                 <Link href="/projets" className="link-arrow">
                   Voir les projets
                 </Link>

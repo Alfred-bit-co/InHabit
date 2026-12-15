@@ -3345,3 +3345,140 @@ html.theme-switching *::after {
   font-size: 1.08rem;
   font-weight: 500;
 }
+
+/* ═══ Précommande : compte à rebours de l'accueil et page /precommande ═══ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.promo {
+  display: grid;
+  gap: clamp(14px, 2vw, 22px);
+}
+.promo-title {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2em 0.35em;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.promo-pct {
+  font-size: clamp(3.6rem, 10vw, 9rem);
+  font-weight: 500;
+  color: var(--accent);
+}
+.promo-text {
+  font-size: clamp(1.6rem, 3.4vw, 3.2rem);
+  color: var(--ink-2);
+}
+.promo-price {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: clamp(1.2rem, 2vw, 1.7rem);
+}
+.promo-price s {
+  color: var(--muted);
+}
+.promo-price strong {
+  font-weight: 600;
+}
+
+.countdown {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(14px, 2.4vw, 30px);
+  font-variant-numeric: tabular-nums;
+}
+.countdown-cell {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+.countdown-cell strong {
+  font-size: clamp(2.8rem, 7vw, 6.2rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  min-width: 2ch;
+}
+.countdown-cell span {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.countdown-cell i {
+  position: absolute;
+  top: 0;
+  right: calc(clamp(14px, 2.4vw, 30px) / -2 - 0.18em);
+  font-style: normal;
+  font-size: clamp(2.8rem, 7vw, 6.2rem);
+  line-height: 1;
+  color: var(--accent);
+}
+.countdown-sm {
+  gap: 22px;
+}
+.countdown-sm .countdown-cell strong,
+.countdown-sm .countdown-cell i {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.preorder-offer {
+  display: grid;
+  gap: 28px;
+}
+.preorder-cover {
+  width: min(100%, 280px);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.preorder-prices p {
+  margin: 0;
+}
+.preorder-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.preorder-old {
+  margin-top: 14px !important;
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+.preorder-new {
+  font-size: clamp(2.6rem, 5vw, 4rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: var(--accent);
+}
+.preorder-total {
+  margin: 0;
+  color: var(--muted);
+}
+.preorder-total strong {
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .countdown {
+    gap: 18px;
+  }
+}

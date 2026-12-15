@@ -4,6 +4,7 @@ import { computeAvailability, computeMonths } from '@/lib/availability'
 import { formatDateFr, formatMonthFr } from '@/lib/dates'
 import { getPayloadClient } from '@/lib/payload'
 import { CONTACT_REASONS } from '@/lib/constants'
+import { computePreorder, PREORDER_MAX_QTY } from '@/lib/preorder'
 
 export type FormState = {
   ok: boolean
@@ -196,6 +197,55 @@ export async function submitAppointment(_: FormState, fd: FormData): Promise<For
     return {
       ok: true,
       message: `Votre rendez-vous est confirmé pour le ${formatDateFr(data.date)} à ${data.slot}. Un email récapitulatif vous a été envoyé.`,
+    }
+  } catch (err) {
+    console.error(err)
+    return serverError
+  }
+}
+
+
+/* ───────────── Précommande du livre ───────────── */
+
+export async function submitPreorder(_: FormState, fd: FormData): Promise<FormState> {
+  if (isBot(fd)) return { ok: true, message: 'Demande envoyée.' }
+  const data = {
+    lastName: str(fd, 'lastName', 80),
+    firstName: str(fd, 'firstName', 80),
+    phone: str(fd, 'phone', 40),
+    email: str(fd, 'email', 160),
+    quantity: Number(str(fd, 'quantity', 4)),
+  }
+  const errors: Record<string, string> = {}
+  if (!data.lastName) errors.lastName = 'Indiquez votre nom.'
+  if (!data.firstName) errors.firstName = 'Indiquez votre prénom.'
+  if (data.phone.replace(/\D/g, '').length < 7) errors.phone = 'Numéro de téléphone invalide.'
+  if (!EMAIL_RE.test(data.email)) errors.email = 'Email invalide.'
+  if (!Number.isInteger(data.quantity) || data.quantity < 1 || data.quantity > PREORDER_MAX_QTY)
+    errors.quantity = `Choisissez entre 1 et ${PREORDER_MAX_QTY} exemplaires.`
+  if (Object.keys(errors).length) return fail(errors)
+
+  try {
+    const payload = await getPayloadClient()
+    // Le prix vient toujours du serveur, jamais du formulaire
+    const offer = computePreorder(await payload.findGlobal({ slug: 'preorder-campaign', depth: 0 }))
+    if (!offer.live) return { ok: false, message: 'L’offre de précommande est terminée. Merci de votre intérêt !' }
+
+    await payload.create({
+      collection: 'book-preorders',
+      data: {
+        ...data,
+        regularPrice: offer.regular,
+        discountPercent: offer.percent,
+        unitPrice: offer.sale,
+        total: Math.round(offer.sale * 100 * data.quantity) / 100,
+        currency: offer.currency,
+        status: 'nouvelle',
+      },
+    })
+    return {
+      ok: true,
+      message: 'Merci ! Votre demande de précommande est bien enregistrée. Nous vous contactons très prochainement.',
     }
   } catch (err) {
     console.error(err)

@@ -5,6 +5,7 @@ import * as migration_20261123_142007_membres_google from './20261123_142007_mem
 import * as migration_20261125_011159_page_produits from './20261125_011159_page_produits';
 import * as migration_20261201_203914_paiements_prets from './20261201_203914_paiements_prets';
 import * as migration_20261202_005049_modifications_client from './20261202_005049_modifications_client';
+import * as migration_20261215_201935_precommande_livre from './20261215_201935_precommande_livre';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261202_005049_modifications_client.up,
     down: migration_20261202_005049_modifications_client.down,
-    name: '20261202_005049_modifications_client'
+    name: '20261202_005049_modifications_client',
+  },
+  {
+    up: migration_20261215_201935_precommande_livre.up,
+    down: migration_20261215_201935_precommande_livre.down,
+    name: '20261215_201935_precommande_livre'
   },
 ];
