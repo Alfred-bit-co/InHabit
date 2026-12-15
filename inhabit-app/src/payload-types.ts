@@ -74,6 +74,7 @@ export interface Config {
     'book-chapters': BookChapter;
     'book-files': BookFile;
     events: Event;
+    'book-preorders': BookPreorder;
     media: Media;
     videos: Video;
     'video-themes': VideoTheme;
@@ -98,6 +99,7 @@ export interface Config {
     'book-chapters': BookChaptersSelect<false> | BookChaptersSelect<true>;
     'book-files': BookFilesSelect<false> | BookFilesSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
+    'book-preorders': BookPreordersSelect<false> | BookPreordersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     videos: VideosSelect<false> | VideosSelect<true>;
     'video-themes': VideoThemesSelect<false> | VideoThemesSelect<true>;
@@ -128,6 +130,7 @@ export interface Config {
     'appointment-settings': AppointmentSetting;
     'site-settings': SiteSetting;
     tokushoho: Tokushoho;
+    'preorder-campaign': PreorderCampaign;
     'member-space': MemberSpace;
   };
   globalsSelect: {
@@ -140,6 +143,7 @@ export interface Config {
     'appointment-settings': AppointmentSettingsSelect<false> | AppointmentSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     tokushoho: TokushohoSelect<false> | TokushohoSelect<true>;
+    'preorder-campaign': PreorderCampaignSelect<false> | PreorderCampaignSelect<true>;
     'member-space': MemberSpaceSelect<false> | MemberSpaceSelect<true>;
   };
   locale: null;
@@ -532,6 +536,27 @@ export interface Event {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "book-preorders".
+ */
+export interface BookPreorder {
+  id: number;
+  lastName: string;
+  firstName: string;
+  phone: string;
+  email: string;
+  quantity: number;
+  regularPrice?: number | null;
+  discountPercent?: number | null;
+  unitPrice?: number | null;
+  total?: number | null;
+  currency?: string | null;
+  status: 'nouvelle' | 'contactee' | 'confirmee' | 'annulee';
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Les dernières vidéos de la chaîne s’affichent automatiquement. Ajoutez ici les vidéos à classer par thématique ou à mettre en avant.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -841,6 +866,10 @@ export interface PayloadLockedDocument {
         value: number | Event;
       } | null)
     | ({
+        relationTo: 'book-preorders';
+        value: number | BookPreorder;
+      } | null)
+    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
@@ -1057,6 +1086,26 @@ export interface EventsSelect<T extends boolean = true> {
   registrationUrl?: T;
   slug?: T;
   published?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "book-preorders_select".
+ */
+export interface BookPreordersSelect<T extends boolean = true> {
+  lastName?: T;
+  firstName?: T;
+  phone?: T;
+  email?: T;
+  quantity?: T;
+  regularPrice?: T;
+  discountPercent?: T;
+  unitPrice?: T;
+  total?: T;
+  currency?: T;
+  status?: T;
+  note?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1790,6 +1839,33 @@ export interface Tokushoho {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "preorder-campaign".
+ */
+export interface PreorderCampaign {
+  id: number;
+  /**
+   * Cochez puis Sauvegarder = démarrage immédiat. Décochez pour arrêter.
+   */
+  active?: boolean | null;
+  /**
+   * Cochez puis Sauvegarder pour relancer toute la durée.
+   */
+  restart?: boolean | null;
+  durationHours: number;
+  /**
+   * Rempli automatiquement.
+   */
+  startedAt?: string | null;
+  regularPrice: number;
+  discountPercent: number;
+  currency?: ('eur' | 'xof' | 'usd' | 'jpy') | null;
+  eyebrow?: string | null;
+  buttonLabel?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "member-space".
  */
 export interface MemberSpace {
@@ -2093,6 +2169,24 @@ export interface TokushohoSelect<T extends boolean = true> {
   returnsOther?: T;
   requirements?: T;
   supportHours?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "preorder-campaign_select".
+ */
+export interface PreorderCampaignSelect<T extends boolean = true> {
+  active?: T;
+  restart?: T;
+  durationHours?: T;
+  startedAt?: T;
+  regularPrice?: T;
+  discountPercent?: T;
+  currency?: T;
+  eyebrow?: T;
+  buttonLabel?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

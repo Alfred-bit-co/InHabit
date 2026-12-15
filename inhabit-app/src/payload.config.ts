@@ -20,11 +20,13 @@ import { Media } from './collections/Media'
 import { News } from './collections/News'
 import { Projects } from './collections/Projects'
 import { Publications } from './collections/Publications'
+import { BookPreorders } from './collections/Preorders'
 import { Appointments, CoachingBookings, ContactMessages, TopicSuggestions } from './collections/Requests'
 import { Users } from './collections/Users'
 import { Videos, VideoThemes } from './collections/Videos'
 import { MAX_UPLOAD_BYTES, privateBucket, s3ClientConfig, s3Enabled } from './lib/s3'
 import { AboutPage, AppointmentSettings, Book, Coaching, HomePage, ProductsPage, SiteSettings, YoutubePage } from './globals'
+import { PreorderCampaign } from './globals/Preorder'
 import { Tokushoho } from './globals/Tokushoho'
 
 const filename = fileURLToPath(import.meta.url)
@@ -166,6 +168,7 @@ export default buildConfig({
     BookChapters,
     BookFiles,
     Events,
+    BookPreorders,
     Media,
     Videos,
     VideoThemes,
@@ -178,7 +181,7 @@ export default buildConfig({
     Members,
     Users,
   ],
-  globals: [HomePage, YoutubePage, AboutPage, ProductsPage, Book, Coaching, AppointmentSettings, SiteSettings, Tokushoho, MemberSpace],
+  globals: [HomePage, YoutubePage, AboutPage, ProductsPage, Book, Coaching, AppointmentSettings, SiteSettings, Tokushoho, PreorderCampaign, MemberSpace],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
