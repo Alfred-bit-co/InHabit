@@ -17,8 +17,10 @@ type CampaignLike = {
 export type PreorderOffer = {
   /** Compte à rebours lancé ET pas encore terminé. */
   live: boolean
-  /** Lancé dans l'admin (même si terminé). */
+  /** Lancé dans l'admin (même si programmé ou terminé). */
   started: boolean
+  /** Programmé : la date de début n'est pas encore arrivée. */
+  scheduled: boolean
   endsAt: string | null
   regular: number
   sale: number
@@ -38,7 +40,8 @@ export function computePreorder(c: CampaignLike, now = Date.now()): PreorderOffe
   const started = Boolean(c.active) && Number.isFinite(start)
   const end = started ? start + hours * 3_600_000 : NaN
   return {
-    live: started && end > now,
+    live: started && start <= now && end > now,
+    scheduled: started && start > now,
     started,
     endsAt: started ? new Date(end).toISOString() : null,
     regular,

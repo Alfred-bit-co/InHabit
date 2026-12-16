@@ -65,7 +65,7 @@ export default async function PreorderPage() {
             ) : (
               <div>
                 <h2 style={{ fontSize: 'clamp(1.5rem, 2.6vw, 2rem)' }}>
-                  {offer.started ? 'L’offre de précommande est terminée' : 'La précommande n’est pas encore ouverte'}
+                  {offer.started && !offer.scheduled ? 'L’offre de précommande est terminée' : 'La précommande n’est pas encore ouverte'}
                 </h2>
                 <p className="muted" style={{ margin: '12px 0 24px' }}>
                   Pour toute question sur le livre, écrivez-nous.

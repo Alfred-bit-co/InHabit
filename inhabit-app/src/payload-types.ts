@@ -1844,7 +1844,7 @@ export interface Tokushoho {
 export interface PreorderCampaign {
   id: number;
   /**
-   * Cochez puis Sauvegarder = démarrage immédiat. Décochez pour arrêter.
+   * Cochez puis Sauvegarder = démarrage (immédiat, ou à la date choisie ci-dessous). Décochez pour arrêter.
    */
   active?: boolean | null;
   /**
@@ -1853,7 +1853,7 @@ export interface PreorderCampaign {
   restart?: boolean | null;
   durationHours: number;
   /**
-   * Rempli automatiquement.
+   * Laissez vide pour démarrer dès la sauvegarde. Pour programmer l’offre, cliquez sur le calendrier, choisissez le jour et l’heure, cochez « actif » puis Sauvegarder.
    */
   startedAt?: string | null;
   regularPrice: number;
