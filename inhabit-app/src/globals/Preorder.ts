@@ -4,18 +4,24 @@ import { CURRENCIES } from '../lib/payments/money'
 
 /**
  * Le compte à rebours démarre quand l'administrateur coche « Compte à rebours actif » et sauvegarde.
- * L'heure de départ est enregistrée automatiquement ; décocher l'arrête ; « Redémarrer » repart de zéro.
+ * - Date de début vide : il démarre tout de suite.
+ * - Date de début choisie dans le calendrier : il démarre à cette date (programmé à l'avance).
+ * - « Redémarrer à zéro » : repart de maintenant, sauf si une nouvelle date est choisie dans la même sauvegarde.
+ * - Décocher « actif » arrête l'offre.
  */
+const time = (v: unknown) => (v ? new Date(String(v)).getTime() : NaN)
+
 const startStop: GlobalBeforeChangeHook = ({ data, originalDoc }) => {
   if (!data.active) {
-    data.startedAt = null
+    if (originalDoc?.active) data.startedAt = null // arrêt de l'offre
     data.restart = false
     return data
   }
-  if (data.restart || !originalDoc?.active || !data.startedAt) {
+  const chosen = Number.isFinite(time(data.startedAt)) && time(data.startedAt) !== time(originalDoc?.startedAt)
+  if (!chosen && (data.restart || !originalDoc?.active || !data.startedAt)) {
     data.startedAt = new Date().toISOString()
-    data.restart = false
   }
+  data.restart = false
   return data
 }
 
@@ -47,7 +53,7 @@ export const PreorderCampaign: GlobalConfig = {
           type: 'checkbox',
           label: 'Compte à rebours actif',
           defaultValue: false,
-          admin: { description: 'Cochez puis Sauvegarder = démarrage immédiat. Décochez pour arrêter.' },
+          admin: { description: 'Cochez puis Sauvegarder = démarrage (immédiat, ou à la date choisie ci-dessous). Décochez pour arrêter.' },
         },
         {
           name: 'restart',
@@ -65,8 +71,12 @@ export const PreorderCampaign: GlobalConfig = {
         {
           name: 'startedAt',
           type: 'date',
-          label: 'Démarré le',
-          admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' }, description: 'Rempli automatiquement.' },
+          label: 'Date et heure de début',
+          admin: {
+            date: { pickerAppearance: 'dayAndTime', displayFormat: 'dd/MM/yyyy HH:mm', timeIntervals: 15 },
+            description:
+              'Laissez vide pour démarrer dès la sauvegarde. Pour programmer l’offre, cliquez sur le calendrier, choisissez le jour et l’heure, cochez « actif » puis Sauvegarder.',
+          },
         },
       ],
     },
