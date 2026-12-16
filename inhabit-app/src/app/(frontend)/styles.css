@@ -3372,12 +3372,12 @@ html.theme-switching *::after {
   letter-spacing: -0.05em;
 }
 .promo-pct {
-  font-size: clamp(3.6rem, 10vw, 9rem);
+  font-size: clamp(2.6rem, 5.4vw, 5rem);
   font-weight: 500;
   color: var(--accent);
 }
 .promo-text {
-  font-size: clamp(1.6rem, 3.4vw, 3.2rem);
+  font-size: clamp(1.2rem, 2.2vw, 2rem);
   color: var(--ink-2);
 }
 .promo-price {
@@ -3407,7 +3407,7 @@ html.theme-switching *::after {
   text-align: center;
 }
 .countdown-cell strong {
-  font-size: clamp(2.8rem, 7vw, 6.2rem);
+  font-size: clamp(3.2rem, 9vw, 8rem);
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -3424,7 +3424,7 @@ html.theme-switching *::after {
   top: 0;
   right: calc(clamp(14px, 2.4vw, 30px) / -2 - 0.18em);
   font-style: normal;
-  font-size: clamp(2.8rem, 7vw, 6.2rem);
+  font-size: clamp(3.2rem, 9vw, 8rem);
   line-height: 1;
   color: var(--accent);
 }

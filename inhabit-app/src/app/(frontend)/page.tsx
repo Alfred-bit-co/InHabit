@@ -145,6 +145,7 @@ export default async function HomePage() {
                   <h1 className="sr-only">{`${title} ${subtitle} ${accent}.`}</h1>
                   <div className="promo fade-up">
                     <span className="eyebrow">{campaign.eyebrow || 'Précommande · Livre CONCEPT'}</span>
+                    <Countdown endsAt={offer.endsAt} serverNow={new Date().toISOString()} />
                     <p className="promo-title">
                       <span className="promo-pct">−{offer.percent} %</span>
                       <span className="promo-text">
@@ -155,7 +156,6 @@ export default async function HomePage() {
                       <s>{formatMoney(offer.regular, offer.currency)}</s>
                       <strong>{formatMoney(offer.sale, offer.currency)}</strong>
                     </p>
-                    <Countdown endsAt={offer.endsAt} serverNow={new Date().toISOString()} />
                   </div>
                 </>
               ) : (
