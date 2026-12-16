@@ -3,6 +3,7 @@
 import { computeAvailability, computeMonths } from '@/lib/availability'
 import { formatDateFr, formatMonthFr } from '@/lib/dates'
 import { getPayloadClient } from '@/lib/payload'
+import { checkRate, looksLikeBot, RATE_MESSAGES } from '@/lib/antiSpam'
 import { CONTACT_REASONS } from '@/lib/constants'
 import { computePreorder, PREORDER_MAX_QTY } from '@/lib/preorder'
 
@@ -16,8 +17,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 const str = (fd: FormData, key: string, max = 2000) => String(fd.get(key) ?? '').trim().slice(0, max)
 
-/** Champ caché anti-robots : un humain ne le remplit jamais. */
-const isBot = (fd: FormData) => str(fd, 'website') !== ''
+/** Anti-robots (champ piège + minuteur, voir lib/antiSpam.ts). L'envoi ignoré est consigné dans les journaux Vercel. */
+const isBot = (fd: FormData) => {
+  const reason = looksLikeBot(fd)
+  if (reason) console.warn('[anti-spam] envoi ignoré :', reason)
+  return reason !== null
+}
 
 const fail = (errors: Record<string, string>): FormState => ({
   ok: false,
@@ -52,6 +57,8 @@ export async function submitContact(_: FormState, fd: FormData): Promise<FormSta
 
   try {
     const payload = await getPayloadClient()
+    const rate = await checkRate(payload, 'contact-messages', data.email)
+    if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     await payload.create({
       collection: 'contact-messages',
       data: { ...data, reason: data.reason as 'question', status: 'nouveau' },
@@ -80,6 +87,8 @@ export async function submitSuggestion(_: FormState, fd: FormData): Promise<Form
 
   try {
     const payload = await getPayloadClient()
+    const rate = await checkRate(payload, 'topic-suggestions', data.email)
+    if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     await payload.create({
       collection: 'topic-suggestions',
       data: { ...data, email: data.email || undefined, status: 'nouveau' },
@@ -113,6 +122,8 @@ export async function submitCoaching(_: FormState, fd: FormData): Promise<FormSt
 
   try {
     const payload = await getPayloadClient()
+    const rate = await checkRate(payload, 'coaching-bookings', data.email)
+    if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     const [coaching, bookings] = await Promise.all([
       payload.findGlobal({ slug: 'coaching', depth: 0 }),
       payload.find({
@@ -170,6 +181,8 @@ export async function submitAppointment(_: FormState, fd: FormData): Promise<For
 
   try {
     const payload = await getPayloadClient()
+    const rate = await checkRate(payload, 'appointments', data.email)
+    if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     const [settings, taken] = await Promise.all([
       payload.findGlobal({ slug: 'appointment-settings', depth: 0 }),
       payload.find({
@@ -208,7 +221,11 @@ export async function submitAppointment(_: FormState, fd: FormData): Promise<For
 /* ───────────── Précommande du livre ───────────── */
 
 export async function submitPreorder(_: FormState, fd: FormData): Promise<FormState> {
-  if (isBot(fd)) return { ok: true, message: 'Demande envoyée.' }
+  // Un robot présumé reçoit un faux succès. Si ses champs sont valides, la demande est gardée « suspecte » :
+  // si un vrai client était pris pour un robot par erreur, on peut le retrouver dans l'admin.
+  const bot = looksLikeBot(fd)
+  if (bot) console.warn('[anti-spam] précommande suspecte :', bot)
+  const fakeOk: FormState = { ok: true, message: 'Demande envoyée.' }
   const data = {
     lastName: str(fd, 'lastName', 80),
     firstName: str(fd, 'firstName', 80),
@@ -223,13 +240,15 @@ export async function submitPreorder(_: FormState, fd: FormData): Promise<FormSt
   if (!EMAIL_RE.test(data.email)) errors.email = 'Email invalide.'
   if (!Number.isInteger(data.quantity) || data.quantity < 1 || data.quantity > PREORDER_MAX_QTY)
     errors.quantity = `Choisissez entre 1 et ${PREORDER_MAX_QTY} exemplaires.`
-  if (Object.keys(errors).length) return fail(errors)
+  if (Object.keys(errors).length) return bot ? fakeOk : fail(errors)
 
   try {
     const payload = await getPayloadClient()
+    const rate = await checkRate(payload, 'book-preorders', data.email)
+    if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     // Le prix vient toujours du serveur, jamais du formulaire
     const offer = computePreorder(await payload.findGlobal({ slug: 'preorder-campaign', depth: 0 }))
-    if (!offer.live) return { ok: false, message: 'L’offre de précommande est terminée. Merci de votre intérêt !' }
+    if (!offer.live) return bot ? fakeOk : { ok: false, message: 'L’offre de précommande est terminée. Merci de votre intérêt !' }
 
     await payload.create({
       collection: 'book-preorders',
@@ -240,9 +259,10 @@ export async function submitPreorder(_: FormState, fd: FormData): Promise<FormSt
         unitPrice: offer.sale,
         total: Math.round(offer.sale * 100 * data.quantity) / 100,
         currency: offer.currency,
-        status: 'nouvelle',
+        status: bot ? 'suspecte' : 'nouvelle',
       },
     })
+    if (bot) return fakeOk
     return {
       ok: true,
       message: 'Merci ! Votre demande de précommande est bien enregistrée. Nous vous contactons très prochainement.',
