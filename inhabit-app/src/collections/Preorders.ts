@@ -63,6 +63,7 @@ export const BookPreorders: CollectionConfig = {
         { label: 'Contactée', value: 'contactee' },
         { label: 'Confirmée', value: 'confirmee' },
         { label: 'Annulée', value: 'annulee' },
+        { label: 'Suspecte (anti-spam, à vérifier)', value: 'suspecte' },
       ],
       admin: { position: 'sidebar' },
     },

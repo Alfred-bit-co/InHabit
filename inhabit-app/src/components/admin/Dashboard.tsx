@@ -19,7 +19,7 @@ const labels = {
   appointments: { confirme: 'Confirmé', effectue: 'Effectué', annule: 'Annulé' },
   messages: { nouveau: 'Nouveau', 'en-cours': 'En cours', traite: 'Traité' },
   suggestions: { nouveau: 'Nouvelle', retenu: 'Retenue', traite: 'En vidéo', ecarte: 'Écartée' },
-  preorders: { nouvelle: 'À traiter', contactee: 'Contactée', confirmee: 'Confirmée', annulee: 'Annulée' },
+  preorders: { nouvelle: 'À traiter', contactee: 'Contactée', confirmee: 'Confirmée', annulee: 'Annulée', suspecte: 'Suspecte' },
 } as const
 
 const formats: Record<string, string> = { visio: 'Visio', telephone: 'Téléphone' }

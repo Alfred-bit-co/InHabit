@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { startTransition, useActionState, useEffect, useRef } from 'react'
 import type { FormState } from '@/app/(frontend)/actions'
+import { HP_FIELD, TIMER_FIELD } from '@/lib/antiSpam'
 
 export const initialState: FormState = { ok: false, message: '' }
 
@@ -56,12 +57,17 @@ export function Field({ name, label, state, children, hint }: FieldProps) {
   )
 }
 
-/** Champ invisible : s'il est rempli, c'est un robot. */
+/** Champ invisible (piège anti-robots) + minuteur : voir lib/antiSpam.ts. */
 export function Honeypot() {
+  const timer = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (timer.current) timer.current.value = String(Date.now())
+  }, [])
   return (
     <div className="hp" aria-hidden="true">
-      <label htmlFor="website">Ne pas remplir</label>
-      <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      <label htmlFor={HP_FIELD}>Laisser vide</label>
+      <input id={HP_FIELD} name={HP_FIELD} type="text" tabIndex={-1} autoComplete="off" />
+      <input ref={timer} name={TIMER_FIELD} type="hidden" defaultValue="" />
     </div>
   )
 }

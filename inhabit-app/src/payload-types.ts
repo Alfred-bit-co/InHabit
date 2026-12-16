@@ -551,7 +551,7 @@ export interface BookPreorder {
   unitPrice?: number | null;
   total?: number | null;
   currency?: string | null;
-  status: 'nouvelle' | 'contactee' | 'confirmee' | 'annulee';
+  status: 'nouvelle' | 'contactee' | 'confirmee' | 'annulee' | 'suspecte';
   note?: string | null;
   updatedAt: string;
   createdAt: string;
