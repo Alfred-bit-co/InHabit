@@ -4,6 +4,7 @@ import type { About, Coaching, Media } from '@/payload-types'
 import { computeMonths } from '@/lib/availability'
 import { formatMonthFr, toISODate, toISOMonth } from '@/lib/dates'
 import { CONTACT_REASONS } from '@/lib/constants'
+import { formatMoney } from '@/lib/payments/money'
 import { buildSearchEntries } from './AdminSearch'
 import { DashboardClient, type DashData, type Req } from './DashboardClient'
 
@@ -18,6 +19,7 @@ const labels = {
   appointments: { confirme: 'Confirmé', effectue: 'Effectué', annule: 'Annulé' },
   messages: { nouveau: 'Nouveau', 'en-cours': 'En cours', traite: 'Traité' },
   suggestions: { nouveau: 'Nouvelle', retenu: 'Retenue', traite: 'En vidéo', ecarte: 'Écartée' },
+  preorders: { nouvelle: 'À traiter', contactee: 'Contactée', confirmee: 'Confirmée', annulee: 'Annulée' },
 } as const
 
 const formats: Record<string, string> = { visio: 'Visio', telephone: 'Téléphone' }
@@ -73,11 +75,12 @@ export async function Dashboard({ payload, user }: Props) {
   const today = toISODate(now)
   const q = { limit: 500, depth: 0, pagination: false, overrideAccess: true } as const
 
-  const [coaching, appointments, messages, suggestions, coachingGlobal, project, counts, about] = await Promise.all([
+  const [coaching, appointments, messages, suggestions, preorders, coachingGlobal, project, counts, about] = await Promise.all([
     payload.find({ collection: 'coaching-bookings', sort: '-createdAt', ...q }),
     payload.find({ collection: 'appointments', sort: '-createdAt', ...q }),
     payload.find({ collection: 'contact-messages', sort: '-createdAt', ...q }),
     payload.find({ collection: 'topic-suggestions', sort: '-createdAt', ...q }),
+    payload.find({ collection: 'book-preorders', sort: '-createdAt', ...q }),
     payload.findGlobal({ slug: 'coaching', depth: 0 }) as Promise<Coaching>,
     payload.find({ collection: 'projects', sort: '-featured', limit: 1, depth: 1, overrideAccess: true }),
     Promise.all(
@@ -215,6 +218,39 @@ export async function Dashboard({ payload, user }: Props) {
         { label: 'Statut', value: labels.suggestions[d.status as keyof typeof labels.suggestions] ?? d.status },
       ],
       action: d.status === 'nouveau' ? { status: 'retenu', label: 'Retenir le sujet' } : undefined,
+    })
+  }
+
+  for (const d of preorders.docs) {
+    const status = labels.preorders[d.status as keyof typeof labels.preorders] ?? d.status
+    const total = formatMoney(d.total ?? 0, d.currency || 'eur')
+    reqs.push({
+      key: `book-preorders-${d.id}`,
+      id: d.id,
+      collection: 'book-preorders',
+      kind: 'precommande',
+      kindLabel: 'Précommande du livre CONCEPT',
+      title: 'Précommande',
+      name: `${d.firstName} ${d.lastName}`.trim(),
+      email: d.email,
+      status: d.status,
+      statusLabel: status,
+      pending: d.status === 'nouvelle',
+      createdAt: d.createdAt,
+      when: relative(new Date(d.createdAt), now),
+      value: `${d.quantity} ex. · ${total}`,
+      tiles: [
+        { label: 'Exemplaires', value: String(d.quantity) },
+        { label: 'Total', value: total },
+        { label: 'Téléphone', value: d.phone },
+      ],
+      text: d.note,
+      footer: [
+        { label: 'Email', value: d.email },
+        { label: 'Reçue le', value: shortDate(d.createdAt) },
+        { label: 'Statut', value: status },
+      ],
+      action: d.status === 'nouvelle' ? { status: 'contactee', label: 'Marquer contactée' } : undefined,
     })
   }
 

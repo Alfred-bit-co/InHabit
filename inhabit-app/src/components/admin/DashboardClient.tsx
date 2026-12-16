@@ -7,8 +7,8 @@ import { AdminSearchClient, type SearchEntry } from './AdminSearchClient'
 export type Req = {
   key: string
   id: number | string
-  collection: 'appointments' | 'coaching-bookings' | 'contact-messages' | 'topic-suggestions'
-  kind: 'rdv' | 'coaching' | 'message' | 'suggestion'
+  collection: 'appointments' | 'coaching-bookings' | 'contact-messages' | 'topic-suggestions' | 'book-preorders'
+  kind: 'rdv' | 'coaching' | 'message' | 'suggestion' | 'precommande'
   kindLabel: string
   title: string
   name: string
@@ -251,6 +251,7 @@ const kinds = [
   { value: 'coaching', label: 'Accompagnement' },
   { value: 'message', label: 'Messages' },
   { value: 'suggestion', label: 'Suggestions YouTube' },
+  { value: 'precommande', label: 'Précommandes du livre' },
 ]
 
 const shortcuts: { label: string; hint: string; href: string; icon: IconName; external?: boolean }[] = [
@@ -262,7 +263,7 @@ const shortcuts: { label: string; hint: string; href: string; icon: IconName; ex
   { label: 'Voir le site', hint: 'Nouvel onglet', href: '/', icon: 'globe', external: true },
 ]
 
-const kindIcon: Record<Req['kind'], IconName> = { rdv: 'calendar', coaching: 'book', message: 'mail', suggestion: 'play' }
+const kindIcon: Record<Req['kind'], IconName> = { rdv: 'calendar', coaching: 'book', message: 'mail', suggestion: 'play', precommande: 'book' }
 
 const initialsOf = (name: string) =>
   name
