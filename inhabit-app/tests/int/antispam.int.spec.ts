@@ -21,6 +21,9 @@ describe('détection de robots', () => {
   it('repère un envoi trop rapide', () => {
     expect(looksLikeBot(form({ [TIMER_FIELD]: String(now - 300) }), now)).toBe('trop-rapide')
   })
+  it('ne prend pas pour un robot un téléphone dont l’horloge est en avance', () => {
+    expect(looksLikeBot(form({ [TIMER_FIELD]: String(now + 5 * 60_000) }), now)).toBeNull()
+  })
   it('n’utilise plus un nom de champ rempli par l’autofill', () => {
     expect(HP_FIELD).not.toMatch(/website|url|site|email|phone|name/i)
   })
