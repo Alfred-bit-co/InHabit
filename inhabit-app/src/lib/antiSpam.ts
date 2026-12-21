@@ -20,8 +20,10 @@ const val = (fd: FormData, key: string) => String(fd.get(key) ?? '').trim()
 export function looksLikeBot(fd: FormData, now = Date.now()): BotReason | null {
   if (val(fd, HP_FIELD) !== '') return 'champ-piege'
   const t = Number(val(fd, TIMER_FIELD))
-  // Pas de minuteur (JavaScript coupé) : on ne bloque pas
-  if (Number.isFinite(t) && t > 0 && now - t < MIN_FILL_MS) return 'trop-rapide'
+  // Pas de minuteur (JavaScript coupé) : on ne bloque pas.
+  // Écart négatif = horloge du téléphone en avance sur celle du serveur : ce n'est pas un robot, on ne bloque pas.
+  const elapsed = now - t
+  if (Number.isFinite(t) && t > 0 && elapsed >= 0 && elapsed < MIN_FILL_MS) return 'trop-rapide'
   return null
 }
 

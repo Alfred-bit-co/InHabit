@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { submitPreorder } from '@/app/(frontend)/actions'
 import { PREORDER_MAX_QTY } from '@/lib/preorder'
 import { Field, Honeypot, Status, Submit, useFormAction } from './FormParts'
@@ -11,6 +12,12 @@ const money = (n: number, currency: string) =>
 export function PreorderForm({ unitPrice, currency }: { unitPrice: number; currency: string }) {
   const { state, pending, ref, onSubmit } = useFormAction(submitPreorder)
   const [qty, setQty] = useState(1)
+  const router = useRouter()
+
+  // Inscription enregistrée : retour à l'accueil, où une fenêtre confirme l'enregistrement
+  useEffect(() => {
+    if (state.ok) router.push('/?precommande=ok')
+  }, [state.ok, router])
   const total = Math.round(unitPrice * 100 * (Number.isFinite(qty) ? qty : 1)) / 100
 
   return (

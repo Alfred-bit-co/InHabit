@@ -2,7 +2,9 @@
 import Link from 'next/link'
 import { BookCover3D, type BookCover } from '@/components/BookCover3D'
 import { HeroCarousel, type HeroSlide } from '@/components/HeroCarousel'
+import { Suspense } from 'react'
 import { Countdown } from '@/components/Countdown'
+import { PreorderPopup } from '@/components/PreorderPopup'
 import { ProductCard } from '@/components/ProductCard'
 import { CountUp } from '@/components/motion/CountUp'
 import { SplitText } from '@/components/motion/SplitText'
@@ -134,6 +136,9 @@ export default async function HomePage() {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <PreorderPopup />
+      </Suspense>
       {/* ───── Bandeau principal ───── */}
       <section className="hero">
         <div className="container">

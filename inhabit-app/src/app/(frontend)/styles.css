@@ -3482,3 +3482,56 @@ html.theme-switching *::after {
     gap: 18px;
   }
 }
+
+/* ═══ Fenêtre de confirmation de précommande ═══ */
+.popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(31, 26, 21, 0.55);
+  backdrop-filter: blur(6px);
+  animation: popup-fade 0.25s ease;
+}
+.popup {
+  width: min(100%, 440px);
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(28px, 5vw, 44px);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
+  animation: popup-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.popup h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 1.8rem);
+}
+.popup p {
+  margin: 0;
+  color: var(--muted);
+}
+.popup-check {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.6rem;
+}
+@keyframes popup-fade {
+  from { opacity: 0; }
+}
+@keyframes popup-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup-backdrop, .popup { animation: none; }
+}
