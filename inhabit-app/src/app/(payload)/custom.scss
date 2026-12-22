@@ -1525,6 +1525,70 @@ a.ih-card:hover {
   font-size: 0.82rem;
   color: #b4432d;
 }
+
+/* Suppression d'une demande : bouton discret + fenêtre de confirmation */
+.ih-btn-delete {
+  background: transparent;
+  padding: 0 14px;
+  color: var(--ih-muted) !important;
+  &:hover:not(:disabled) {
+    background: var(--ih-accent-soft);
+    color: var(--ih-accent) !important;
+  }
+}
+.ih-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(31, 26, 21, 0.38);
+  animation: ih-modal-fade 0.15s ease-out;
+}
+.ih-modal {
+  width: min(420px, 100%);
+  padding: 28px;
+  border-radius: var(--ih-radius);
+  background: var(--ih-paper);
+  color: var(--ih-ink);
+  box-shadow: 0 24px 60px -20px rgba(31, 26, 21, 0.45);
+  font-family: var(--ih-font);
+  h3 {
+    margin: 14px 0 6px;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    color: var(--ih-ink);
+  }
+  p {
+    margin: 0 0 8px;
+    font-size: 0.9rem;
+    color: var(--ih-muted);
+  }
+  .ih-error {
+    color: #b4432d;
+  }
+}
+.ih-modal-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--ih-accent-soft);
+  color: var(--ih-accent);
+}
+.ih-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+@keyframes ih-modal-fade {
+  from {
+    opacity: 0;
+  }
+}
 .ih-empty {
   padding: 40px 14px;
   text-align: center;

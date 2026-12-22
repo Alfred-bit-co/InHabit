@@ -136,6 +136,7 @@ const paths = {
     </>
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  trash: <path d="M4.5 7h15M9.5 7V4.5h5V7m-8 0 .8 12.2A1.5 1.5 0 0 0 8.8 20.6h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v5.5M14 11v5.5" />,
 } satisfies Record<string, React.ReactNode>
 
 type IconName = keyof typeof paths
@@ -275,6 +276,58 @@ const initialsOf = (name: string) =>
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
 
+/** Seules ces demandes peuvent être supprimées depuis le tableau de bord (jamais les commandes ni les membres). */
+const DELETABLE: ReadonlySet<string> = new Set<Req['collection']>([
+  'appointments',
+  'coaching-bookings',
+  'contact-messages',
+  'topic-suggestions',
+  'book-preorders',
+])
+
+/** Fenêtre de confirmation avant la suppression définitive d'une demande. */
+function ConfirmDelete({
+  req,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  req: Req
+  busy: boolean
+  error: string
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    cancelRef.current?.focus()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onCancel()
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [busy, onCancel])
+  return (
+    <div className="ih-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}>
+      <div className="ih-modal" role="alertdialog" aria-modal="true" aria-labelledby="ih-del-title" aria-describedby="ih-del-text">
+        <span className="ih-modal-ico" aria-hidden="true">
+          <Icon name="trash" size={20} />
+        </span>
+        <h3 id="ih-del-title">Supprimer cette demande de {req.name} ?</h3>
+        <p id="ih-del-text">Cette action est définitive.</p>
+        {error && <p className="ih-error">{error}</p>}
+        <div className="ih-modal-actions">
+          <button ref={cancelRef} type="button" className="ih-btn ih-btn-line" disabled={busy} onClick={onCancel}>
+            Annuler
+          </button>
+          <button type="button" className="ih-btn ih-btn-accent" disabled={busy} onClick={onConfirm}>
+            {busy ? 'Suppression…' : 'Supprimer'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function DashboardClient({ data }: { data: DashData }) {
   const router = useRouter()
   // Loupe de recherche du bandeau : bouton, ou Ctrl+K (⌘K)
@@ -296,7 +349,13 @@ export function DashboardClient({ data }: { data: DashData }) {
       document.removeEventListener('mousedown', onClick)
     }
   }, [])
-  const { kpi, requests, content } = data
+  const { kpi, content } = data
+  // Demandes supprimées ici : retirées de la liste sans recharger la page
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set())
+  const requests = useMemo(() => data.requests.filter((r) => !removed.has(r.key)), [data.requests, removed])
+  // « Demandes à traiter » : le chiffre calculé par le serveur, moins les demandes supprimées depuis
+  const toHandle =
+    kpi.toHandle - data.requests.filter((r) => removed.has(r.key) && r.pending && r.kind !== 'rdv').length
 
   const [tab, setTab] = useState<'all' | 'pending' | 'rdv'>('all')
   const [kind, setKind] = useState('all')
@@ -304,6 +363,9 @@ export function DashboardClient({ data }: { data: DashData }) {
   const [selected, setSelected] = useState<string | null>(requests[0]?.key ?? null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState<Req | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase()
@@ -337,6 +399,40 @@ export function DashboardClient({ data }: { data: DashData }) {
       setError('La mise à jour a échoué. Réessayez.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const closeConfirm = React.useCallback(() => {
+    setConfirming(null)
+    setDeleteError('')
+  }, [])
+
+  async function deleteRequest(r: Req) {
+    if (!DELETABLE.has(r.collection)) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const res = await fetch(`/api/${r.collection}/${r.id}`, { method: 'DELETE', credentials: 'include' })
+      // 404 : déjà supprimée (autre onglet) — on la retire aussi de la liste
+      if (!res.ok && res.status !== 404) {
+        throw new Error(
+          res.status === 401 || res.status === 403
+            ? 'Suppression refusée : reconnectez-vous avec un compte administrateur.'
+            : 'La suppression a échoué. Réessayez dans un instant.',
+        )
+      }
+      // Sélection : la demande suivante de la liste affichée
+      const index = filtered.findIndex((x) => x.key === r.key)
+      const next = filtered[index + 1] ?? filtered[index - 1] ?? null
+      setRemoved((prev) => new Set(prev).add(r.key))
+      if (current?.key === r.key) setSelected(next?.key ?? null)
+      setConfirming(null)
+      // Met à jour les graphiques en arrière-plan (la liste est déjà à jour)
+      router.refresh()
+    } catch (err) {
+      setDeleteError(err instanceof Error && err.message ? err.message : 'La suppression a échoué. Réessayez dans un instant.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -421,8 +517,8 @@ export function DashboardClient({ data }: { data: DashData }) {
             Bienvenue <span>{data.firstName}</span>
           </h1>
           <p className="ih-lead">
-            {kpi.toHandle > 0
-              ? `${plural(kpi.toHandle, 'demande attend', 'demandes attendent')} votre réponse. Tout le reste est à jour.`
+            {toHandle > 0
+              ? `${plural(toHandle, 'demande attend', 'demandes attendent')} votre réponse. Tout le reste est à jour.`
               : 'Toutes les demandes ont été traitées. Bonne journée de création.'}
           </p>
           <div className="ih-actions">
@@ -435,7 +531,7 @@ export function DashboardClient({ data }: { data: DashData }) {
           <dl className="ih-stats">
             <a href="#demandes">
               <dt>Demandes à traiter</dt>
-              <dd>{kpi.toHandle}</dd>
+              <dd>{toHandle}</dd>
               <Trend value={kpi.weekTrend} label="sur 7 jours" />
             </a>
             <a href={col('appointments')}>
@@ -670,6 +766,18 @@ export function DashboardClient({ data }: { data: DashData }) {
                       <Icon name="mail" size={16} /> Répondre
                     </a>
                   )}
+                  {DELETABLE.has(current.collection) && (
+                    <button
+                      type="button"
+                      className="ih-btn ih-btn-delete"
+                      onClick={() => {
+                        setDeleteError('')
+                        setConfirming(current)
+                      }}
+                    >
+                      <Icon name="trash" size={16} /> Supprimer
+                    </button>
+                  )}
                   {current.action ? (
                     <button
                       type="button"
@@ -691,6 +799,16 @@ export function DashboardClient({ data }: { data: DashData }) {
           </div>
         </div>
       </section>
+
+      {confirming && (
+        <ConfirmDelete
+          req={confirming}
+          busy={deleting}
+          error={deleteError}
+          onCancel={closeConfirm}
+          onConfirm={() => deleteRequest(confirming)}
+        />
+      )}
     </div>
   )
 }
