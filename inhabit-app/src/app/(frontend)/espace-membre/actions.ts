@@ -6,15 +6,20 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { FormState } from '@/app/(frontend)/actions'
 import { grantAdminReaderAccess } from '@/lib/adminReader'
+import { looksLikeBot } from '@/lib/antiSpam'
 import { getMember, getSubscriber, safeNext } from '@/lib/member'
 import { startMemberSession } from '@/lib/memberSession'
 import { getPayloadClient } from '@/lib/payload'
+import { consume, RATE_LIMITED_MESSAGE, REGISTER_LIMITS, requestIp } from '@/lib/rateLimit'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const str = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? '').trim().slice(0, max)
 const fail = (message: string, errors?: Record<string, string>): FormState => ({ ok: false, message, errors })
 
 const PASSWORD_MIN = 8
+
+/** Refus « trop de tentatives » (limite par adresse IP, voir hooks/authRateLimit). */
+const isRateLimited = (err: unknown) => (err as { status?: number } | null)?.status === 429
 
 /* ───────────── Connexion / inscription ───────────── */
 
@@ -24,15 +29,21 @@ export async function loginMember(_: FormState, fd: FormData): Promise<FormState
   if (!EMAIL_RE.test(email) || !password) return fail('Indiquez votre email et votre mot de passe.')
   try {
     await login({ collection: 'members', config, email, password })
-  } catch {
+  } catch (err) {
+    if (isRateLimited(err)) return fail(RATE_LIMITED_MESSAGE)
     // Message volontairement vague : ne révèle pas si le compte existe
-    return fail('Email ou mot de passe incorrect. Après 5 essais, le compte est bloqué 10 minutes.')
+    return fail('Email ou mot de passe incorrect.')
   }
   redirect(safeNext(fd.get('suite')))
 }
 
 export async function registerMember(_: FormState, fd: FormData): Promise<FormState> {
-  if (str(fd, 'website')) return fail('Inscription impossible.')
+  // Champ piège et minuteur du formulaire (lib/antiSpam)
+  const bot = looksLikeBot(fd)
+  if (bot) {
+    console.warn('[anti-spam] inscription ignorée :', bot)
+    return fail('Inscription impossible.')
+  }
   const name = str(fd, 'name', 120)
   const email = str(fd, 'email', 160).toLowerCase()
   const password = String(fd.get('password') ?? '')
@@ -44,6 +55,8 @@ export async function registerMember(_: FormState, fd: FormData): Promise<FormSt
   if (Object.keys(errors).length) return fail('Merci de vérifier les champs indiqués.', errors)
 
   const payload = await getPayloadClient()
+  // 5 créations de compte par heure et par adresse IP
+  if (!(await consume(payload, 'register', await requestIp(), REGISTER_LIMITS)).ok) return fail(RATE_LIMITED_MESSAGE)
   const existing = await payload.count({ collection: 'members', where: { email: { equals: email } } })
   if (existing.totalDocs) {
     return fail('Un compte existe déjà avec cet email. Connectez-vous ou choisissez « Mot de passe oublié ».', {

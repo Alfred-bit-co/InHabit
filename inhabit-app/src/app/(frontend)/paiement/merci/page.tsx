@@ -35,6 +35,9 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
     toValidate ? getPayloadClient().then((p) => p.findGlobal({ slug: 'member-space', depth: 0 })) : null,
   ])
   const opensReading = Boolean(order?.grantsBookAccess || order?.memberProduct)
+  // Email et adresse de livraison : seulement pour l'acheteur connecté (le lien peut être partagé ou rester dans l'historique)
+  const orderMember = order?.member && typeof order.member === 'object' ? order.member.id : order?.member
+  const isBuyer = Boolean(member && orderMember === member.id)
   const delay = space?.validationDelay?.trim() || '2 à 3 jours'
 
   return (
@@ -50,7 +53,7 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
                 {order.label} — <strong>{formatMoney(order.amount, order.currency)}</strong>
               </p>
               <p className="muted">
-                Référence {order.reference}. Un reçu vient de vous être envoyé{order.email ? ` à ${order.email}` : ''}.
+                Référence {order.reference}. Un reçu vient de vous être envoyé{isBuyer && order.email ? ` à ${order.email}` : ''}.
               </p>
               {toValidate && (
                 <p className="form-status ok" role="status">
@@ -58,7 +61,7 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
                   <strong>{delay} maximum</strong>. Vous recevrez un email dès que votre accès sera ouvert.
                 </p>
               )}
-              {order.shippingAddress && (
+              {isBuyer && order.shippingAddress && (
                 <p className="muted" style={{ whiteSpace: 'pre-line' }}>
                   Livraison à :<br />
                   {order.shippingAddress}

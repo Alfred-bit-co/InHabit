@@ -7,6 +7,7 @@ import * as migration_20261201_203914_paiements_prets from './20261201_203914_pa
 import * as migration_20261202_005049_modifications_client from './20261202_005049_modifications_client';
 import * as migration_20261215_201935_precommande_livre from './20261215_201935_precommande_livre';
 import * as migration_20261216_215147_anti_spam_precommandes from './20261216_215147_anti_spam_precommandes';
+import * as migration_20261222_120926_securite_limites from './20261222_120926_securite_limites';
 
 export const migrations = [
   {
@@ -52,6 +53,11 @@ export const migrations = [
   {
     up: migration_20261216_215147_anti_spam_precommandes.up,
     down: migration_20261216_215147_anti_spam_precommandes.down,
-    name: '20261216_215147_anti_spam_precommandes'
+    name: '20261216_215147_anti_spam_precommandes',
+  },
+  {
+    up: migration_20261222_120926_securite_limites.up,
+    down: migration_20261222_120926_securite_limites.down,
+    name: '20261222_120926_securite_limites'
   },
 ];

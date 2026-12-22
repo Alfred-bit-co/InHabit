@@ -1,5 +1,8 @@
 import type { CollectionConfig } from 'payload'
 import { adminFieldOnly, adminOrSelf, isAdmin } from '../access'
+import { authRateLimit } from '../hooks/authRateLimit'
+import { ACCOUNT_LOCK } from '../lib/rateLimit'
+import { secureCookies } from '../lib/secureCookies'
 import { escapeHtml } from '../lib/escape'
 
 const site = () => (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '')
@@ -26,16 +29,18 @@ export const Members: CollectionConfig = {
     // Inscription uniquement via le formulaire du site (champs contrôlés côté serveur)
     create: isAdmin,
     read: adminOrSelf,
-    update: adminOrSelf,
+    // Les membres modifient leur compte uniquement par les pages du site (actions serveur) :
+    // l'API REST ne doit pas permettre de changer l'email ou le mot de passe sans l'ancien.
+    update: isAdmin,
     delete: isAdmin,
     // Un membre n'entre jamais dans /admin
     admin: () => false,
   },
   auth: {
     tokenExpiration: 60 * 60 * 24 * 30, // 30 jours
-    maxLoginAttempts: 5,
-    lockTime: 10 * 60 * 1000,
-    cookies: { sameSite: 'Lax' },
+    // Essais limités d'abord par adresse IP (hooks/authRateLimit), puis blocage du compte après 50 échecs
+    ...ACCOUNT_LOCK,
+    cookies: { sameSite: 'Lax', secure: secureCookies() },
     forgotPassword: {
       expiration: 60 * 60 * 1000, // 1 heure
       generateEmailSubject: () => 'Choisir un nouveau mot de passe — InHabit_Archi',
@@ -47,6 +52,7 @@ export const Members: CollectionConfig = {
       },
     },
   },
+  hooks: { beforeOperation: [authRateLimit] },
   fields: [
     { name: 'name', type: 'text', label: 'Nom' },
     {
