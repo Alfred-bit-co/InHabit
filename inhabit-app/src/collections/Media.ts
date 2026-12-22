@@ -41,7 +41,8 @@ export const Media: CollectionConfig = {
     },
   ],
   upload: {
-    mimeTypes: ['image/*', 'application/pdf'],
+    // Pas de SVG : un SVG peut contenir du code qui s'exécuterait sur le site
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'application/pdf'],
     imageSizes: [
       { name: 'thumb', width: 480 },
       { name: 'card', width: 960 },
