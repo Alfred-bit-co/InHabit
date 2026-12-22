@@ -3,7 +3,8 @@
 import { computeAvailability, computeMonths } from '@/lib/availability'
 import { formatDateFr, formatMonthFr } from '@/lib/dates'
 import { getPayloadClient } from '@/lib/payload'
-import { checkRate, looksLikeBot, RATE_MESSAGES } from '@/lib/antiSpam'
+import { checkRate, confirmationsPaused, looksLikeBot, RATE_MESSAGES } from '@/lib/antiSpam'
+import { requestIp } from '@/lib/rateLimit'
 import { CONTACT_REASONS } from '@/lib/constants'
 import { computePreorder, PREORDER_MAX_QTY } from '@/lib/preorder'
 
@@ -57,10 +58,11 @@ export async function submitContact(_: FormState, fd: FormData): Promise<FormSta
 
   try {
     const payload = await getPayloadClient()
-    const rate = await checkRate(payload, 'contact-messages', data.email)
+    const rate = await checkRate(payload, 'contact-messages', data.email, await requestIp())
     if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     await payload.create({
       collection: 'contact-messages',
+      context: { skipConfirmation: await confirmationsPaused(payload, 'contact-messages') },
       data: { ...data, reason: data.reason as 'question', status: 'nouveau' },
     })
     return { ok: true, message: 'Merci, votre message a bien été envoyé. Nous vous répondrons rapidement.' }
@@ -87,10 +89,11 @@ export async function submitSuggestion(_: FormState, fd: FormData): Promise<Form
 
   try {
     const payload = await getPayloadClient()
-    const rate = await checkRate(payload, 'topic-suggestions', data.email)
+    const rate = await checkRate(payload, 'topic-suggestions', data.email, await requestIp())
     if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     await payload.create({
       collection: 'topic-suggestions',
+      context: { skipConfirmation: await confirmationsPaused(payload, 'topic-suggestions') },
       data: { ...data, email: data.email || undefined, status: 'nouveau' },
     })
     return { ok: true, message: 'Merci pour votre suggestion ! Elle a bien été transmise.' }
@@ -122,7 +125,7 @@ export async function submitCoaching(_: FormState, fd: FormData): Promise<FormSt
 
   try {
     const payload = await getPayloadClient()
-    const rate = await checkRate(payload, 'coaching-bookings', data.email)
+    const rate = await checkRate(payload, 'coaching-bookings', data.email, await requestIp())
     if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     const [coaching, bookings] = await Promise.all([
       payload.findGlobal({ slug: 'coaching', depth: 0 }),
@@ -141,6 +144,7 @@ export async function submitCoaching(_: FormState, fd: FormData): Promise<FormSt
 
     await payload.create({
       collection: 'coaching-bookings',
+      context: { skipConfirmation: await confirmationsPaused(payload, 'coaching-bookings') },
       data: {
         ...data,
         profile: (data.profile || undefined) as 'autre' | undefined,
@@ -181,7 +185,7 @@ export async function submitAppointment(_: FormState, fd: FormData): Promise<For
 
   try {
     const payload = await getPayloadClient()
-    const rate = await checkRate(payload, 'appointments', data.email)
+    const rate = await checkRate(payload, 'appointments', data.email, await requestIp())
     if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     const [settings, taken] = await Promise.all([
       payload.findGlobal({ slug: 'appointment-settings', depth: 0 }),
@@ -200,6 +204,7 @@ export async function submitAppointment(_: FormState, fd: FormData): Promise<For
 
     await payload.create({
       collection: 'appointments',
+      context: { skipConfirmation: await confirmationsPaused(payload, 'appointments') },
       data: {
         ...data,
         mode: data.mode as 'visio',
@@ -244,7 +249,7 @@ export async function submitPreorder(_: FormState, fd: FormData): Promise<FormSt
 
   try {
     const payload = await getPayloadClient()
-    const rate = await checkRate(payload, 'book-preorders', data.email)
+    const rate = await checkRate(payload, 'book-preorders', data.email, await requestIp())
     if (rate !== 'ok') return { ok: false, message: RATE_MESSAGES[rate] }
     // Le prix vient toujours du serveur, jamais du formulaire
     const offer = computePreorder(await payload.findGlobal({ slug: 'preorder-campaign', depth: 0 }))
@@ -252,6 +257,7 @@ export async function submitPreorder(_: FormState, fd: FormData): Promise<FormSt
 
     await payload.create({
       collection: 'book-preorders',
+      context: { skipConfirmation: await confirmationsPaused(payload, 'book-preorders') },
       data: {
         ...data,
         regularPrice: offer.regular,

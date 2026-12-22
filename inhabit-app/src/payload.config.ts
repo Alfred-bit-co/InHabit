@@ -19,6 +19,7 @@ import { migrations } from './migrations'
 import { Media } from './collections/Media'
 import { News } from './collections/News'
 import { Projects } from './collections/Projects'
+import { RateLimits } from './collections/RateLimits'
 import { Publications } from './collections/Publications'
 import { BookPreorders } from './collections/Preorders'
 import { Appointments, CoachingBookings, ContactMessages, TopicSuggestions } from './collections/Requests'
@@ -180,6 +181,7 @@ export default buildConfig({
     MemberProducts,
     Members,
     Users,
+    RateLimits,
   ],
   globals: [HomePage, YoutubePage, AboutPage, ProductsPage, Book, Coaching, AppointmentSettings, SiteSettings, Tokushoho, PreorderCampaign, MemberSpace],
   editor: lexicalEditor(),

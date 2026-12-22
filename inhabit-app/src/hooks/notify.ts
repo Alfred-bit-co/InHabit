@@ -46,13 +46,14 @@ export const notifyOnCreate =
     summary: (doc: any) => string,
     confirmation?: (doc: any) => Mail | null,
   ): CollectionAfterChangeHook =>
-  async ({ doc, operation, req }) => {
+  async ({ context, doc, operation, req }) => {
     if (operation !== 'create') return doc
     const adminEmail = await getAdminEmail(req)
     // « Répondre » dans la notification écrit directement au visiteur
     const visitor = typeof doc.email === 'string' && doc.email.includes('@') ? doc.email : undefined
     const mails: Mail[] = [{ to: adminEmail, subject: `[InHabit] ${label}`, html: summary(doc), replyTo: visitor }]
-    const mail = confirmation?.(doc)
+    // Pas d'accusé de réception en cas d'afflux anormal d'envois (voir lib/antiSpam, confirmationsPaused)
+    const mail = context?.skipConfirmation ? null : confirmation?.(doc)
     if (mail) mails.push(mail)
     await afterResponse(() => Promise.all(mails.map((m) => safeSend(req, m))))
     return doc
