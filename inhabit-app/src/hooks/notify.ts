@@ -1,7 +1,7 @@
 import { after } from 'next/server'
 import type { CollectionAfterChangeHook, PayloadRequest } from 'payload'
 
-type Mail = { to: string; subject: string; html: string }
+type Mail = { to: string; subject: string; html: string; replyTo?: string }
 
 /** Adresse qui reçoit les notifications (réglages du site, sinon variable d'env). */
 export async function getAdminEmail(req: PayloadRequest) {
@@ -49,7 +49,9 @@ export const notifyOnCreate =
   async ({ doc, operation, req }) => {
     if (operation !== 'create') return doc
     const adminEmail = await getAdminEmail(req)
-    const mails: Mail[] = [{ to: adminEmail, subject: `[InHabit] ${label}`, html: summary(doc) }]
+    // « Répondre » dans la notification écrit directement au visiteur
+    const visitor = typeof doc.email === 'string' && doc.email.includes('@') ? doc.email : undefined
+    const mails: Mail[] = [{ to: adminEmail, subject: `[InHabit] ${label}`, html: summary(doc), replyTo: visitor }]
     const mail = confirmation?.(doc)
     if (mail) mails.push(mail)
     await afterResponse(() => Promise.all(mails.map((m) => safeSend(req, m))))
