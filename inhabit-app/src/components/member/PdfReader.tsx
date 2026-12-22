@@ -172,7 +172,7 @@ export function PdfReader({ bookTitle, token, scrambleKey, size, initialPage, ma
           cache: 'no-store',
           credentials: 'same-origin',
         })
-        if (res.status !== 206) throw new Error(res.status === 403 ? 'expired' : 'network')
+        if (res.status !== 206) throw new Error(res.status === 403 ? 'expired' : res.status === 429 ? 'quota' : 'network')
         const chunk = new Uint8Array(await res.arrayBuffer())
         if (!chunk.length) throw new Error('network')
         for (let i = 0; i < chunk.length; i++) chunk[i] ^= key[(pos + i) % key.length]
@@ -191,7 +191,7 @@ export function PdfReader({ bookTitle, token, scrambleKey, size, initialPage, ma
         transport.requestDataRange = (begin: number, end: number) => {
           fetchRange(begin, end)
             .then((chunk) => transport.onDataRange(begin, chunk))
-            .catch((e: Error) => !cancelled && setError(e.message === 'expired' ? 'expired' : 'network'))
+            .catch((e: Error) => !cancelled && setError(e.message === 'expired' || e.message === 'quota' ? e.message : 'network'))
         }
         task = pdfjs.getDocument({
           range: transport,
@@ -374,7 +374,9 @@ export function PdfReader({ bookTitle, token, scrambleKey, size, initialPage, ma
               <p>
                 {error === 'expired'
                   ? 'Votre session de lecture a expiré.'
-                  : 'Le livre n’a pas pu être chargé. Vérifiez votre connexion.'}
+                  : error === 'quota'
+                    ? 'Vous avez atteint la limite de lecture pour aujourd’hui. La liseuse sera de nouveau disponible demain.'
+                    : 'Le livre n’a pas pu être chargé. Vérifiez votre connexion.'}
               </p>
               <button type="button" className="btn btn-dark btn-sm" onClick={() => window.location.reload()}>
                 Recharger

@@ -29,7 +29,12 @@ export async function canReadFile(member: Member, file: Pick<BookFile, 'kind' | 
 
 /* ───────────── Jeton de lecture ───────────── */
 
-const SECRET = () => process.env.PAYLOAD_SECRET || 'dev-secret'
+const SECRET = () => {
+  const secret = process.env.PAYLOAD_SECRET
+  // Jamais de secret par défaut : il permettrait de fabriquer des jetons de lecture
+  if (!secret) throw new Error('PAYLOAD_SECRET manquant')
+  return secret
+}
 const TOKEN_TTL = 12 * 60 * 60 * 1000 // 12 heures
 
 const hmac = (value: string) => createHmac('sha256', SECRET()).update(value).digest()
